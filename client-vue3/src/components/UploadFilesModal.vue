@@ -2,7 +2,13 @@
   <!-- v2's UploadFile.vue: the chosen files are sent one by one, each with
   its progress. Once sent, each shows what adc-core extracted from it, and
   its date on the timeline can be changed right away. -->
-  <BaseModal wide :disabled="is_busy" @close="requestClose" @submit="close">
+  <!-- a far date not kept yet: asked about before finishing -->
+  <BaseModal
+    wide
+    :disabled="is_busy || items.some((item) => item.far_date)"
+    @close="requestClose"
+    @submit="close"
+  >
     <template #header>
       {{ $t("import_medias") }}
       <span class="m_upload--count">{{ count_done }} / {{ items.length }}</span>
@@ -130,12 +136,21 @@
             </div>
             <input
               v-if="item.show_custom"
+              :id="`upload_custom_${item.id}`"
               type="datetime-local"
               class="m_upload--custom"
               :aria-label="$t('custom_date')"
               :value="toInputValue(currentDate(item))"
               :disabled="item.is_saving"
               @change="onCustomDate(item, $event)"
+              @blur="askFar(item)"
+              @keydown.enter.prevent="$event.target.blur()"
+            />
+            <FarDateConfirm
+              v-if="item.show_far && item.far"
+              :far="item.far"
+              @keep="keepFar(item)"
+              @fix="fixFar(item)"
             />
             <p v-if="item.date_error" class="form-error">
               {{ item.date_error }}
@@ -182,7 +197,9 @@ import { useContentStore } from "@/stores/content";
 import { useSessionStore } from "@/stores/session";
 import { useUnseenStore } from "@/stores/unseen";
 import { contributor_name, creditsMeta } from "@/contributor";
+import { farDate, readDateInput } from "@/medias";
 import BaseModal from "./BaseModal.vue";
+import FarDateConfirm from "./FarDateConfirm.vue";
 
 // previews read from the disk: shrunk to this width, one image at a time.
 // Shown as they are, a few photos from a recent phone (48 Mpx, ~190 MB
@@ -225,7 +242,7 @@ async function shrinkImage(file, width) {
 }
 
 export default {
-  components: { BaseModal },
+  components: { BaseModal, FarDateConfirm },
   props: {
     // the cahier, e.g. "cahiers/mon-cahier"
     path_to_folder: { type: String, required: true },
@@ -263,6 +280,11 @@ export default {
         // the date field, behind « Date personnalisée »
         show_custom: false,
         date_error: "",
+        // a date typed far from the cahier's medias: not saved until kept,
+        // asked about when leaving the field
+        far_date: "",
+        far: null,
+        show_far: false,
       })),
       is_running: false,
       confirm_close: false,
@@ -479,12 +501,36 @@ export default {
         this.isCurrentDate(item, o.date)
       );
     },
+    // saved at each change, unless far: a year being typed (0002, 0020…
+    // before 2025) is, and is asked about only if still there when leaving
+    // the field
     onCustomDate(item, event) {
-      if (!event.target.value) return;
-      const date = new Date(event.target.value);
-      if (!isNaN(date)) this.setDate(item, date.toISOString());
+      const date = readDateInput(event.target.value);
+      const medias = this.getFolder(this.path_to_folder)?.$files || [];
+      item.show_far = false;
+      item.far = date ? farDate(date, medias, item.meta?.$path) : null;
+      item.far_date = item.far ? date : "";
+      if (date && !item.far) this.setDate(item, date);
+    },
+    askFar(item) {
+      if (item.far_date) item.show_far = true;
+    },
+    keepFar(item) {
+      const date = item.far_date;
+      this.clearFar(item);
+      this.setDate(item, date);
+    },
+    fixFar(item) {
+      item.show_far = false;
+      document.getElementById(`upload_custom_${item.id}`)?.focus();
+    },
+    clearFar(item) {
+      item.far_date = "";
+      item.far = null;
+      item.show_far = false;
     },
     pickDate(item, date) {
+      this.clearFar(item);
       item.show_custom = false;
       this.setDate(item, date);
     },

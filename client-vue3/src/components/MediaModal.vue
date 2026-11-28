@@ -9,7 +9,7 @@
     :mobile_preview_height="
       type === 'audio' ? `calc(2 * ${AUDIO_PLAYER_HEIGHT})` : ''
     "
-    :disabled="!is_dirty || is_saving"
+    :disabled="!is_dirty || is_saving || far_then !== null"
     foldable
     @close="request('close')"
     @submit="save('close')"
@@ -195,10 +195,17 @@
       <template v-if="can_edit">
         <input
           id="media_date"
+          ref="date_input"
           type="datetime-local"
           class="m_media--date"
           :value="toInputValue(form.date)"
           @change="onDateInput"
+        />
+        <FarDateConfirm
+          v-if="far_then !== null && !pending_action && far"
+          :far="far"
+          @keep="keepFar"
+          @fix="fixFar"
         />
         <div class="m_media--choices">
           <button
@@ -207,7 +214,7 @@
             type="button"
             class="m_media--choice"
             :class="{ 'is--active': isSameDate(form.date, option.date) }"
-            @click="form.date = option.date"
+            @click="pickDate(option.date)"
           >
             {{ $t(option.label) }}
             <span class="font-verysmall">{{ formatDate(option.date) }}</span>
@@ -450,12 +457,19 @@
   <!-- closing or changing media with unsaved changes: a window on top -->
   <BaseModal
     v-if="pending_action"
-    :disabled="is_saving"
-    @close="pending_action = ''"
+    :disabled="is_saving || far_then !== null"
+    @close="closeUnsaved"
     @submit="save(pending_action)"
   >
     <template #header>{{ $t("unsaved_changes_title") }}</template>
     <p class="m_modal--field">{{ $t("unsaved_changes") }}</p>
+    <FarDateConfirm
+      v-if="far_then !== null && far"
+      class="m_modal--field"
+      :far="far"
+      @keep="keepFar"
+      @fix="fixFar"
+    />
     <p v-if="error" class="m_modal--field form-error">{{ error }}</p>
     <div class="m_modal--field">
       <button type="button" class="textLink" @click="discard">
@@ -468,15 +482,16 @@
 
 <script>
 import { defineAsyncComponent } from "vue";
-import { mapActions } from "pinia";
+import { mapActions, mapState } from "pinia";
 import * as api from "@/adc/api";
 import { i18n } from "@/i18n";
 import { renderText } from "@/markdown";
-import { authorColor, formatDuration } from "@/medias";
+import { authorColor, farDate, formatDuration, readDateInput } from "@/medias";
 import { stopAll } from "@/playback";
 import { useContentStore } from "@/stores/content";
 import { useUnseenStore } from "@/stores/unseen";
 import BaseModal from "./BaseModal.vue";
+import FarDateConfirm from "./FarDateConfirm.vue";
 import TextEditor from "./TextEditor.vue";
 
 // three.js (~150 kB gzipped): only once a model is asked for
@@ -543,7 +558,7 @@ function isWebPlayable({ type, ext, video_codec, audio_codec }) {
 }
 
 export default {
-  components: { BaseModal, TextEditor, ThreeViewer },
+  components: { BaseModal, FarDateConfirm, TextEditor, ThreeViewer },
   props: {
     media: { type: Object, required: true },
     // contributors and admins of the cahier
@@ -561,6 +576,10 @@ export default {
   data() {
     return {
       AUDIO_PLAYER_HEIGHT,
+      // a date far from the cahier's medias, asked about when saving: what
+      // to do next (save's "then"), null when not asked; then the date kept
+      far_then: null,
+      kept_date: "",
       // seconds: where its tile was playing it, to carry on from there
       resume_at: null,
       form: this.formFrom(this.media),
@@ -588,6 +607,13 @@ export default {
     };
   },
   computed: {
+    ...mapState(useContentStore, ["getFolder"]),
+    // the date in the field, if far from the cahier's other medias
+    far() {
+      const path_to_folder = this.media.$path.split("/").slice(0, -1).join("/");
+      const medias = this.getFolder(path_to_folder)?.$files || [];
+      return farDate(this.form.date, medias, this.media.$path);
+    },
     type() {
       return this.media.$type || "other";
     },
@@ -741,6 +767,8 @@ export default {
     // the previous or next media
     "media.$path"() {
       this.form = this.formFrom(this.media);
+      this.far_then = null;
+      this.kept_date = "";
       this.new_keyword = "";
       this.is_pdf_loaded = false;
       this.is_3d_loaded = false;
@@ -831,6 +859,14 @@ export default {
     async save(then) {
       if (this.is_saving) return;
       const changes = this.changes();
+      if (
+        changes.date_timeline &&
+        changes.date_timeline !== this.kept_date &&
+        this.far
+      ) {
+        this.far_then = then;
+        return;
+      }
       if (Object.keys(changes).length) {
         this.is_saving = true;
         this.error = "";
@@ -848,6 +884,22 @@ export default {
       this.pending_action = "";
       this.go(then);
     },
+    keepFar() {
+      const then = this.far_then;
+      this.kept_date = this.form.date;
+      this.far_then = null;
+      this.save(then);
+    },
+    // back to the date field, in the window under the unsaved changes one
+    fixFar() {
+      this.far_then = null;
+      this.pending_action = "";
+      this.$nextTick(() => this.$refs.date_input?.focus());
+    },
+    closeUnsaved() {
+      this.far_then = null;
+      this.pending_action = "";
+    },
     // close, prev or next: first ask about unsaved changes
     request(action) {
       if (this.can_edit && this.is_dirty) this.pending_action = action;
@@ -861,6 +913,7 @@ export default {
     discard() {
       const action = this.pending_action;
       this.form = this.formFrom(this.media);
+      this.far_then = null;
       this.pending_action = "";
       this.go(action);
     },
@@ -1002,9 +1055,13 @@ export default {
       return !!a && !!b && Math.abs(new Date(a) - new Date(b)) < SAME_DATE_MS;
     },
     onDateInput(event) {
-      const date = new Date(event.target.value);
-      if (event.target.value && !isNaN(date))
-        this.form.date = date.toISOString();
+      const date = readDateInput(event.target.value);
+      this.far_then = null;
+      if (date) this.form.date = date;
+    },
+    pickDate(date) {
+      this.form.date = date;
+      this.far_then = null;
     },
     formatDate(date) {
       if (!date) return "";

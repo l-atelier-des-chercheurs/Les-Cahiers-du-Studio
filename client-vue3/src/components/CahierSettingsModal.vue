@@ -1,6 +1,6 @@
 <template>
   <BaseModal
-    :disabled="!form.title || !form.admins.length"
+    :disabled="!form.title || !form.admins.length || show_far"
     :busy="is_saving"
     @close="$emit('close')"
     @submit="save"
@@ -51,6 +51,12 @@
           />
         </label>
         <small>{{ $t("timeline_bounds_instructions") }}</small>
+        <FarDateConfirm
+          v-if="show_far && far_bound"
+          :far="far_bound"
+          @keep="keepFar"
+          @fix="fixFar"
+        />
       </div>
     </div>
 
@@ -180,15 +186,16 @@
 import { mapActions, mapState } from "pinia";
 import * as api from "@/adc/api";
 import { isInstanceAdmin } from "@/adc/rights";
-import { authorColor } from "@/medias";
+import { authorColor, farDate } from "@/medias";
 import { useContentStore } from "@/stores/content";
 import { useSessionStore } from "@/stores/session";
 import BaseModal from "./BaseModal.vue";
+import FarDateConfirm from "./FarDateConfirm.vue";
 
 const asList = (value) => (Array.isArray(value) ? [...value] : []);
 
 export default {
-  components: { BaseModal },
+  components: { BaseModal, FarDateConfirm },
   props: {
     // the cahier's meta, kept up to date by its room
     cahier: { type: Object, required: true },
@@ -197,6 +204,10 @@ export default {
   data() {
     const c = this.cahier;
     return {
+      // a start or end far from the medias, asked about when saving; then
+      // the dates kept, the saved ones first
+      show_far: false,
+      kept_dates: [c.start, c.end].filter(Boolean),
       form: {
         title: c.title || "",
         description: c.description || "",
@@ -215,6 +226,17 @@ export default {
     };
   },
   computed: {
+    // the start, or else the end, if far from the medias and not kept yet:
+    // its farDate, with its field
+    far_bound() {
+      for (const field of ["start", "end"]) {
+        const date = this.form[field];
+        if (this.kept_dates.includes(date)) continue;
+        const far = farDate(date, this.cahier.$files || []);
+        if (far) return { ...far, field, date };
+      }
+      return null;
+    },
     ...mapState(useSessionStore, ["token_path"]),
     slug() {
       return this.cahier.$path.split("/").pop();
@@ -241,7 +263,25 @@ export default {
       });
     }
   },
+  watch: {
+    "form.start"() {
+      this.show_far = false;
+    },
+    "form.end"() {
+      this.show_far = false;
+    },
+  },
   methods: {
+    keepFar() {
+      this.kept_dates.push(this.far_bound.date);
+      this.show_far = false;
+      this.save();
+    },
+    fixFar() {
+      const id = `cahier_settings_${this.far_bound.field}`;
+      this.show_far = false;
+      document.getElementById(id)?.focus();
+    },
     ...mapActions(useContentStore, ["updateFolder", "removeFolder"]),
     authorColor,
     authorName(path) {
@@ -269,6 +309,10 @@ export default {
     async save() {
       if (!this.form.title || !this.form.admins.length || this.is_saving)
         return;
+      if (this.far_bound) {
+        this.show_far = true;
+        return;
+      }
       this.error = "";
       this.is_saving = true;
       const { title, description, start, end, is_open, is_private } = this.form;

@@ -101,6 +101,7 @@
     <MarkerModal
       v-if="marker_date"
       :date="marker_date"
+      :medias="getFolder(path_to_folder)?.$files || []"
       :is_creating="is_creating"
       :error="marker_error"
       @close="marker_date = ''"
@@ -205,7 +206,7 @@ export default {
   },
   computed: {
     ...mapState(useSessionStore, ["token_path"]),
-    ...mapState(useContentStore, ["is_connected"]),
+    ...mapState(useContentStore, ["is_connected", "getFolder"]),
     disabled() {
       return !this.is_connected;
     },

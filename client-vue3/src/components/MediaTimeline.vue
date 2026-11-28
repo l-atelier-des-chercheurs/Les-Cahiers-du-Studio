@@ -144,7 +144,6 @@ import {
   formatDay,
   formatTime,
   sortByDate,
-  timeOf,
 } from "@/medias";
 import { mapActions, mapState } from "pinia";
 import { readJSON, writeJSON } from "@/adc/storage";
@@ -166,6 +165,26 @@ const STEP = UNIT + GAP;
 const DEFAULT_SIZE = 4;
 const MIN_SIZE = 2;
 const MAX_W = 16;
+
+// A local day as a number of days, to count the empty days between two
+// days with medias rather than build each of them: one media dated 1970
+// by mistake meant 20 000 days, and seconds of work at each change.
+// set(UTC)FullYear, and not Date.UTC, for years before 100
+const DAY_MS = 24 * 60 * 60 * 1000;
+function dayNumber(date) {
+  const d = new Date(date);
+  const utc = new Date(0);
+  utc.setUTCFullYear(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round(utc / DAY_MS);
+}
+// back to that day, at local midnight
+function dayOfNumber(n) {
+  const utc = new Date(n * DAY_MS);
+  const day = new Date(0);
+  day.setFullYear(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate());
+  day.setHours(0, 0, 0, 0);
+  return day;
+}
 
 export default {
   components: { MediaTile },
@@ -229,53 +248,56 @@ export default {
     // every day from the first to the last: days with medias, and runs of
     // empty days
     columns() {
-      const dated = this.files.map(timeOf).filter((t) => !isNaN(t));
+      const media_days = Object.entries(this.medias_by_day)
+        .map(([key, medias]) => ({
+          key,
+          medias,
+          n: dayNumber(dateOf(medias[0])),
+        }))
+        .sort((a, b) => a.n - b.n);
+      if (!media_days.length) return [];
       const bounds = [this.start, this.end]
-        .map((date) => +this.localDay(date))
-        .filter((t) => !isNaN(t));
-      const times = [...dated, ...bounds];
-      if (!dated.length) return [];
+        .map((date) => this.localDay(date))
+        .filter((day) => !isNaN(day))
+        .map(dayNumber);
+      const numbers = [...media_days.map(({ n }) => n), ...bounds];
+      const first = Math.min(...numbers);
+      const last = Math.max(...numbers);
 
       const columns = [];
-      let empty_run = [];
-      const flushEmptyRun = () => {
-        if (!empty_run.length) return;
-        const first = empty_run[0];
-        const last = empty_run.at(-1);
+      // the days from "from" to "to", both included, if any
+      const pushEmptyRun = (from, to) => {
+        if (to < from) return;
+        const count = to - from + 1;
+        const first_label = formatDay(dayOfNumber(from));
         columns.push({
           kind: "empty",
-          key: `empty-${first.key}`,
-          count: empty_run.length,
+          key: `empty-${dayKey(dayOfNumber(from))}`,
+          count,
           title:
-            first === last
-              ? `${first.label} : ${this.$t("no_media")}`
-              : `${first.label} → ${last.label} : ${this.$t("empty_days", {
-                  count: empty_run.length,
-                })}`,
+            count === 1
+              ? `${first_label} : ${this.$t("no_media")}`
+              : `${first_label} → ${formatDay(dayOfNumber(to))} : ${this.$t(
+                  "empty_days",
+                  { count }
+                )}`,
         });
-        empty_run = [];
       };
 
-      const day = new Date(Math.min(...times));
-      day.setHours(0, 0, 0, 0);
-      const last = new Date(Math.max(...times));
-      while (day <= last) {
-        const key = dayKey(day);
-        const medias = this.medias_by_day[key] || [];
-        const label = formatDay(day);
-        if (medias.length) {
-          flushEmptyRun();
-          columns.push({
-            kind: "day",
-            key,
-            label,
-            count: medias.length,
-            segments: this.segmentsOf(medias),
-          });
-        } else empty_run.push({ key, label });
-        day.setDate(day.getDate() + 1);
+      // the first day not placed yet
+      let next = first;
+      for (const { key, medias, n } of media_days) {
+        pushEmptyRun(next, n - 1);
+        columns.push({
+          kind: "day",
+          key,
+          label: formatDay(dayOfNumber(n)),
+          count: medias.length,
+          segments: this.segmentsOf(medias),
+        });
+        next = n + 1;
       }
-      flushEmptyRun();
+      pushEmptyRun(next, last);
       return columns;
     },
   },

@@ -5,8 +5,9 @@
   error as props. -->
   <BaseModal
     :busy="is_creating"
+    :disabled="show_far"
     @close="$emit('close')"
-    @submit="$emit('submit', { label: label.trim(), date: marker_date })"
+    @submit="submit"
   >
     <template #header>{{ $t("add_marker") }}</template>
 
@@ -27,12 +28,19 @@
       <label for="marker_date">{{ $t("date_on_timeline") }}</label>
       <input
         id="marker_date"
+        ref="date_input"
         type="datetime-local"
         :value="toInputValue(marker_date)"
         :disabled="is_creating"
         @change="onDateInput"
       />
       <small>{{ $t("marker_date_instructions") }}</small>
+      <FarDateConfirm
+        v-if="show_far && far"
+        :far="far"
+        @keep="keepFar"
+        @fix="fixFar"
+      />
     </div>
 
     <p v-if="error" class="m_modal--field form-error">{{ error }}</p>
@@ -42,13 +50,17 @@
 </template>
 
 <script>
+import { farDate, readDateInput } from "@/medias";
 import BaseModal from "./BaseModal.vue";
+import FarDateConfirm from "./FarDateConfirm.vue";
 
 export default {
-  components: { BaseModal },
+  components: { BaseModal, FarDateConfirm },
   props: {
     // when the repère was asked for: its place on the timeline by default
     date: { type: String, required: true },
+    // the cahier's medias: a date far from them is confirmed first
+    medias: { type: Array, default: () => [] },
     is_creating: { type: Boolean, default: false },
     error: { type: String, default: "" },
   },
@@ -57,15 +69,42 @@ export default {
     return {
       label: "",
       marker_date: this.date,
+      // a far date, asked about when adding; then the one kept
+      show_far: false,
+      kept_date: "",
     };
+  },
+  computed: {
+    far() {
+      return farDate(this.marker_date, this.medias);
+    },
   },
   methods: {
     // emptied or invalid: the last valid date is kept
     onDateInput(event) {
-      const date = new Date(event.target.value);
-      if (event.target.value && !isNaN(date))
-        this.marker_date = date.toISOString();
+      const date = readDateInput(event.target.value);
+      this.show_far = false;
+      if (date) this.marker_date = date;
       else event.target.value = this.toInputValue(this.marker_date);
+    },
+    submit() {
+      if (this.far && this.kept_date !== this.marker_date) {
+        this.show_far = true;
+        return;
+      }
+      this.$emit("submit", {
+        label: this.label.trim(),
+        date: this.marker_date,
+      });
+    },
+    keepFar() {
+      this.kept_date = this.marker_date;
+      this.show_far = false;
+      this.submit();
+    },
+    fixFar() {
+      this.show_far = false;
+      this.$refs.date_input?.focus();
     },
     // datetime-local wants the local time, without zone
     toInputValue(date) {

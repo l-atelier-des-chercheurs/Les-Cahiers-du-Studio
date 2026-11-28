@@ -31,6 +31,44 @@ export function dayKey(date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// a datetime-local field's value: its date, as ISO; "" when empty or not a
+// date
+export function readDateInput(value) {
+  const date = new Date(value);
+  return !value || isNaN(date) ? "" : date.toISOString();
+}
+
+// A date typed far from a cahier's medias is confirmed before it is saved:
+// a mistyped year (25 for 2025: a repère 2000 years before the others) or
+// a timeline of the conquest of Gaul. Once a media is there, the next ones
+// from that time are no longer far. Far: more than FAR_YEARS before its
+// first media or after its last; from today in an empty cahier. The media
+// whose date changes doesn't count. Asked when saving, not at each change:
+// typed one digit at a time, 2025 goes through 0002, 0020 and 0202.
+const FAR_YEARS = 10;
+const YEAR_MS = 365.25 * 24 * 60 * 60 * 1000;
+// null when close; else { year, years, before, from_today }
+export function farDate(date, medias = [], except_path = "") {
+  const time = +new Date(date);
+  if (!date || isNaN(time)) return null;
+  const times = medias
+    .filter((media) => media.$path !== except_path)
+    .map(timeOf)
+    .filter((t) => !isNaN(t));
+  const from_today = !times.length;
+  if (from_today) times.push(Date.now());
+  const first = Math.min(...times);
+  const last = Math.max(...times);
+  const before = time < first - FAR_YEARS * YEAR_MS;
+  if (!before && time <= last + FAR_YEARS * YEAR_MS) return null;
+  return {
+    year: new Date(time).getFullYear(),
+    years: Math.round(Math.abs(time - (before ? first : last)) / YEAR_MS),
+    before,
+    from_today,
+  };
+}
+
 // "mardi 18 novembre 2026"
 export function formatDay(date) {
   const d = new Date(date);
