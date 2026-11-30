@@ -6,6 +6,8 @@ Ce qui change pour les personnes qui utilisent les Cahiers, de la version la plu
 
 ## À venir
 
+## 3.1.0 — 2026-11-30
+
 - Timeline : elle s’ouvre vite même quand un média a une date très éloignée des autres (une date de fichier en 1970, une faute de frappe dans l’année).
 - Une date tapée loin des autres médias du cahier (plus de 10 ans avant ou après, ou loin d’aujourd’hui dans un cahier vide) est confirmée avant d’être enregistrée : « Cette date est en 25, 2000 ans avant les autres médias du cahier. » On peut la garder ou la corriger. Une fois un média à cette époque, les suivants ne sont plus signalés : une timeline de la Gaule romaine ne demande qu’une fois.
 
