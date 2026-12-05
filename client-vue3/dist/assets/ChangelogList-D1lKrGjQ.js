@@ -1,10 +1,17 @@
-import{p as e}from"../build.js";import{t}from"./i18n-CfiVg3Hv.js";import{n}from"./markdown-utI3NjUR.js";import{N as r,Tt as i,d as a,f as o,g as s,i as c,j as l,l as u,t as d}from"./_plugin-vue_export-helper-DEwKEnfU.js";var f=`# Nouveautés
+import{p as e}from"../build.js";import{t}from"./i18n-s738l-FE.js";import{n}from"./markdown-utI3NjUR.js";import{N as r,Tt as i,d as a,f as o,g as s,i as c,j as l,l as u,t as d}from"./_plugin-vue_export-helper-DEwKEnfU.js";var f=`# Nouveautés
 
 Ce qui change pour les personnes qui utilisent les Cahiers, de la version la plus récente à la plus ancienne. L’appli affiche les nouveautés depuis la dernière version utilisée dans le navigateur.
 
 Écrire les nouveautés sous « À venir » au fil de l’eau : \`npm version\` remplace ce titre par le numéro et la date de la version.
 
 ## À venir
+
+## 3.1.1-0 — 2026-12-05
+
+- Chaque média a sa propre adresse : la partager ouvre le cahier et ce média. « Copier le lien » dans la fenêtre du média la met dans le presse-papiers. Le bouton retour du navigateur, ou le geste retour sur téléphone, ferme le média.
+- Les cahiers privés apparaissent dans la liste de l’accueil, pour tout le monde, mais seuls leurs contributeurs peuvent les ouvrir. Déconnecté, leur bouton propose de se connecter.
+- Le lien d’un cahier privé, ou d’un de ses médias, ouvert sans y avoir accès : un message le dit, avec de quoi se connecter (ou changer de compte). Une fois connecté, le cahier s’ouvre, et le média du lien aussi.
+- Administrateurs : dans les retours reçus, chacun peut être marqué comme traité. Il se replie alors sur une ligne, que l’on peut déplier, avec qui l’a traité et quand. Le titre de la liste compte ceux qui restent à traiter. C’est enregistré sur le serveur : tous les administrateurs le voient.
 
 ## 3.1.0 — 2026-11-30
 
