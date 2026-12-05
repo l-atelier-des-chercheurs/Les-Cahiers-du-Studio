@@ -146,6 +146,29 @@
       {{ $t("you_will_lose_admin") }}
     </p>
 
+    <!-- instance admins: to try the medias not seen yet (the dots, the top
+    bar's count), in this browser only; the window closes to show them -->
+    <div v-if="is_instance_admin && medias.length" class="m_modal--field">
+      <label>{{ $t("test_unseen") }}</label>
+      <div class="m_cahierSettings--test">
+        <button
+          type="button"
+          class="m_cahierSettings--choice"
+          @click="markUnseen(10)"
+        >
+          {{ $t("test_unseen_random", { n: Math.min(10, medias.length) }) }}
+        </button>
+        <button
+          type="button"
+          class="m_cahierSettings--choice"
+          @click="markUnseen(Infinity)"
+        >
+          {{ $t("test_unseen_all", { n: medias.length }) }}
+        </button>
+      </div>
+      <small>{{ $t("test_unseen_instructions") }}</small>
+    </div>
+
     <div class="m_modal--field">
       <button
         type="button"
@@ -189,6 +212,7 @@ import { isInstanceAdmin } from "@/adc/rights";
 import { authorColor, farDate } from "@/medias";
 import { useContentStore } from "@/stores/content";
 import { useSessionStore } from "@/stores/session";
+import { useUnseenStore } from "@/stores/unseen";
 import BaseModal from "./BaseModal.vue";
 import FarDateConfirm from "./FarDateConfirm.vue";
 
@@ -241,6 +265,13 @@ export default {
     slug() {
       return this.cahier.$path.split("/").pop();
     },
+    is_instance_admin() {
+      return isInstanceAdmin(this.token_path);
+    },
+    // as dotted when new: the repères left out (CahierView.vue)
+    medias() {
+      return (this.cahier.$files || []).filter((f) => f.$type !== "marker");
+    },
     // removing oneself from the admins: the window can't be opened again
     loses_admin() {
       return (
@@ -272,6 +303,15 @@ export default {
     },
   },
   methods: {
+    // n medias picked at random (all with Infinity) not seen any more
+    markUnseen(n) {
+      const picked = [...this.medias]
+        .sort(() => Math.random() - 0.5)
+        .slice(0, n)
+        .map((f) => f.$path);
+      useUnseenStore().addAll(picked);
+      this.$emit("close");
+    },
     keepFar() {
       this.kept_dates.push(this.far_bound.date);
       this.show_far = false;
@@ -357,6 +397,12 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.m_cahierSettings--test {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-verysmall);
+}
+
 .m_cahierSettings--dates {
   display: flex;
   flex-wrap: wrap;

@@ -60,6 +60,11 @@ export const useUnseenStore = defineStore("unseen", {
       list.push(path_to_meta);
       this._save(path_to_folder);
     },
+    // several at once, all in one folder (the instance admins' test,
+    // CahierSettingsModal.vue)
+    addAll(paths_to_meta) {
+      paths_to_meta.forEach((path) => this.add(path));
+    },
     markSeen(path_to_meta) {
       const path_to_folder = folderOf(path_to_meta);
       const list = this.by_folder[path_to_folder];
