@@ -11,14 +11,9 @@
       </div>
       <div class="m_home--header--content limited-width">
         <div class="m_home--header--title">
-          <svg class="stvlogo" viewBox="0 0 40.5 26.1" aria-hidden="true">
-            <path
-              d="M37.2,7.1c-0.7,6.7-7,16-13.2,16c-1.9,0-3.2-2.5-3.2-6c0-7.8,5.5-11.8,5.5-15.4c0-1-0.7-1.7-1.7-1.7 c-1.3,0-2.4,0.5-5,1.9L15,4.3l1.1,2.3L23.1,3c-4,5.7-5.5,10.4-5.5,14.3c0,3.2,1.2,8.8,5.8,8.8c8.4,0,17.1-12.1,17.1-21.3 c0-3.3-1.5-4.8-3.6-4.8c-2,0-3.5,1.5-3.5,3.5C33.4,5.8,35.2,7.1,37.2,7.1 M0,21.4c0,2.8,2,4.7,4.6,4.7c2.6,0,4.8-1.9,4.8-4.7 c0-2.7-2.1-4.7-4.8-4.7C2,16.6,0,18.7,0,21.4"
-            />
-          </svg>
           <div>
             <h1 class="font-large">
-              › <i>{{ instance_name }}</i>
+              <i>{{ instance_name }}</i>
             </h1>
             <div class="font-small">v{{ app_infos.version }}</div>
           </div>
@@ -477,14 +472,6 @@ export default {
   h1 {
     letter-spacing: 0.05em;
   }
-}
-
-.stvlogo {
-  flex: 0 0 auto;
-  width: 75px;
-  height: 50px;
-  margin-right: var(--spacing-medium);
-  fill: white;
 }
 
 .m_home--header--presentation {
