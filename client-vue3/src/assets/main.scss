@@ -419,46 +419,69 @@ small {
 
 /* A TILE AND ITS WINDOW (flash.js) */
 
-// clicked: grows a little, over its neighbours, as its window opens. A
+// clicked: grows a touch, over its neighbours, as its window opens. A
 // tile only: a repère's label is already turned (transform)
 .m_tile[data-grown] {
   z-index: 2;
-  transform: scale(1.2);
-  transition: transform 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+  transform: scale(1.06);
+  transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1);
 }
 
-// its window closed: from a little larger back to its size
+// its window closed: from a touch larger back to its size
 .m_tile[data-closed] {
   z-index: 2;
-  animation: m_tile-closed 1s cubic-bezier(0.25, 0.8, 0.25, 1) both;
+  animation: m_tile-closed 0.6s cubic-bezier(0.25, 0.8, 0.25, 1) both;
 }
-// another media than the one clicked (← →), or marked seen by the top
-// bar's count: once scrolled to
-.m_tile[data-closed="browsed"],
-.m_tile[data-closed="seen"] {
+// another media than the one clicked (← →): once scrolled to
+.m_tile[data-closed="browsed"] {
   animation-delay: 0.35s;
-}
-// marked seen: half as large
-.m_tile[data-closed="seen"] {
-  animation-name: m_tile-seen;
 }
 @keyframes m_tile-closed {
   from {
-    transform: scale(1.5);
-  }
-}
-@keyframes m_tile-seen {
-  from {
-    transform: scale(1.25);
+    transform: scale(1.1);
   }
 }
 
-// without movement: no scale
+// marked seen by the top bar's count: the tile stays still, its green dot
+// (MediaTile.vue) swells, rings out and goes, once scrolled to
+.m_tile[data-closed="seen"] {
+  animation: none;
+
+  &::after {
+    animation: m_tile-seen 1.1s cubic-bezier(0.25, 0.8, 0.25, 1) 0.35s both;
+  }
+}
+@keyframes m_tile-seen {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow:
+      0 0 0 2px white,
+      0 0 0 2px rgb(34 181 115 / 60%);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(2.2);
+    box-shadow:
+      0 0 0 1px white,
+      0 0 0 10px rgb(34 181 115 / 0%);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0);
+    box-shadow:
+      0 0 0 1px white,
+      0 0 0 10px rgb(34 181 115 / 0%);
+  }
+}
+
+// without movement: no scale, the dot just fades
 @media (prefers-reduced-motion: reduce) {
   .m_tile[data-grown] {
     transform: none;
   }
-  .m_tile[data-closed] {
+  .m_tile[data-closed],
+  .m_tile[data-closed="seen"]::after {
     animation: none;
   }
 }
