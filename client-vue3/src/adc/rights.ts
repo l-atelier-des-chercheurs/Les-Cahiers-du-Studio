@@ -25,9 +25,9 @@ export function canContributeToFolder(folder: Meta, token_path?: Path) {
   );
 }
 
-// adc-core still lists private folders to everyone (GET /_api2/<type>),
-// but refuses to open them to non-contributors: hide them
-export function canSeeFolder(folder: Meta, token_path?: Path) {
+// adc-core lists private folders to everyone (GET /_api2/<type>), but only
+// opens them to their contributors (else 401 "folder_private")
+export function canOpenFolder(folder: Meta, token_path?: Path) {
   return (
     folder.$status !== "private" || canContributeToFolder(folder, token_path)
   );

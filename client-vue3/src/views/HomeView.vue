@@ -141,6 +141,7 @@
           v-for="cahier in filtered_cahiers"
           :key="cahier.$path"
           class="m_home--folders--card m_folder"
+          :class="{ 'is--locked': !canOpenFolder(cahier, token_path) }"
         >
           <h2 class="m_folder--title">
             {{ cahier.title || cahier.$path.split("/").pop() }}
@@ -163,7 +164,35 @@
           </div>
           <hr />
           <div class="m_folder--buttons">
+            <!-- private: listed, but only its contributors open it. Logged
+            out, the button logs in: the card opens if the account can -->
+            <template v-if="!canOpenFolder(cahier, token_path)">
+              <button
+                v-if="!is_logged_in"
+                type="button"
+                class="button button-round"
+                @click="$emit('login')"
+              >
+                <svg viewBox="0 0 46.99 46.99" aria-hidden="true">
+                  <circle class="_bg" cx="23.5" cy="23.5" r="23" />
+                  <rect x="15.5" y="21.5" width="16" height="12" />
+                  <path d="M18.5,21.5v-4a5,5,0,0,1,10,0v4" />
+                </svg>
+                <span class="text-cap font-verysmall">{{ $t("login") }}</span>
+              </button>
+              <div v-else class="button-round m_folder--locked">
+                <svg viewBox="0 0 46.99 46.99" aria-hidden="true">
+                  <circle class="_bg" cx="23.5" cy="23.5" r="23" />
+                  <rect x="15.5" y="21.5" width="16" height="12" />
+                  <path d="M18.5,21.5v-4a5,5,0,0,1,10,0v4" />
+                </svg>
+                <span class="text-cap font-verysmall">{{
+                  $t("contributors_only")
+                }}</span>
+              </div>
+            </template>
             <RouterLink
+              v-else
               :to="{
                 name: 'cahier',
                 params: { slug: cahier.$path.split('/').pop() },
@@ -203,7 +232,7 @@
 <script>
 import { mapActions, mapState } from "pinia";
 import * as api from "@/adc/api";
-import { canSeeFolder } from "@/adc/rights";
+import { canOpenFolder } from "@/adc/rights";
 import { i18n } from "@/i18n";
 import { useContentStore } from "@/stores/content";
 import { useSessionStore } from "@/stores/session";
@@ -282,7 +311,6 @@ export default {
     filtered_cahiers() {
       const search = normalize(this.search.trim());
       return this.cahiers
-        .filter((cahier) => canSeeFolder(cahier, this.token_path))
         .filter(
           (cahier) =>
             !search || normalize(cahier.title ?? cahier.$path).includes(search)
@@ -320,6 +348,7 @@ export default {
       "closeFolders",
     ]),
     ...mapActions(useSessionStore, ["logout"]),
+    canOpenFolder,
     async load(action) {
       this.error = "";
       try {
@@ -591,6 +620,16 @@ mark {
     margin-top: var(--spacing-verysmall);
     letter-spacing: 0.1em;
   }
+}
+
+// seen by everyone, opened only by its contributors
+.m_folder--locked {
+  padding: var(--spacing-verysmall);
+  color: var(--c-gris);
+}
+
+.m_folder.is--locked .m_folder--title {
+  background-color: var(--c-gris);
 }
 
 // new cahiers fade in

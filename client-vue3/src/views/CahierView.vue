@@ -128,7 +128,20 @@
     </header>
 
     <div class="m_cahier--content">
-      <p v-if="error" class="form-error m_cahier--message">{{ error }}</p>
+      <!-- private, and not (or not this account) among its contributors:
+      logging in reopens it, the media in the URL with it -->
+      <div v-if="is_refused" class="m_cahier--message">
+        <p>
+          {{ $t("private_cahier") }}
+          <template v-if="is_logged_in">{{
+            $t("account_not_allowed")
+          }}</template>
+        </p>
+        <button type="button" class="textLink" @click="$emit('login')">
+          {{ is_logged_in ? $t("login_other_account") : $t("login") }}
+        </button>
+      </div>
+      <p v-else-if="error" class="form-error m_cahier--message">{{ error }}</p>
       <!-- $files: once the cahier itself is opened, not only listed -->
       <p v-else-if="!cahier?.$files" class="m_cahier--message">
         {{ $t("loading") }}
@@ -162,7 +175,7 @@
     />
 
     <MediaModal
-      v-if="open_media_meta"
+      v-if="open_media_meta && !is_refused"
       :media="open_media_meta"
       :can_edit="can_contribute"
       :has_prev="open_media_index > 0"
@@ -224,7 +237,7 @@ import MediaTimeline from "@/components/MediaTimeline.vue";
 import UploadFilesModal from "@/components/UploadFilesModal.vue";
 
 export default {
-  emits: ["feedback"],
+  emits: ["feedback", "login"],
   components: {
     AddMedias,
     CahierSettingsModal,
@@ -248,6 +261,8 @@ export default {
   data() {
     return {
       error: "",
+      // adc-core refused to open it: private (folder_private)
+      is_refused: false,
       // chosen or dropped on the + button, sent by UploadFilesModal
       selected_files: [],
       // a media just added, scrolled to once it shows up
@@ -270,7 +285,7 @@ export default {
     };
   },
   computed: {
-    ...mapState(useSessionStore, ["token_path"]),
+    ...mapState(useSessionStore, ["token_path", "is_logged_in"]),
     ...mapState(useContentStore, ["getFolder"]),
     ...mapState(useAppVersionStore, ["is_updated"]),
     ...mapState(useFeedbackStore, ["new_count"]),
@@ -328,7 +343,9 @@ export default {
       return [...keywords].sort((a, b) => a.localeCompare(b));
     },
     can_contribute() {
-      return canContributeToFolder(this.cahier, this.token_path);
+      return (
+        !this.is_refused && canContributeToFolder(this.cahier, this.token_path)
+      );
     },
     can_admin() {
       return !!this.cahier && canAdminFolder(this.cahier, this.token_path);
@@ -407,8 +424,10 @@ export default {
           true
         );
     },
-    // a private cahier opens once its contributor logs in
+    // a private cahier opens once its contributor logs in, and closes on
+    // logging out. Closed first: its room is only joined once
     token_path() {
+      this.closeFolder(this.path_to_folder);
       this.open();
     },
   },
@@ -528,12 +547,17 @@ export default {
         this.scroll_flash = "";
       }, 4000);
     },
+    // refused, it stays so until it opens: what was shown before logging
+    // out doesn't show again meanwhile
     async open() {
       this.error = "";
       try {
         // its medias not seen yet: media_paths, watched
         await this.openFolder(this.path_to_folder);
+        this.is_refused = false;
       } catch (err) {
+        this.is_refused = err.code === "folder_private";
+        if (this.is_refused) return;
         this.error = this.$t("error_with_code", {
           code: err.code || err.message,
         });
