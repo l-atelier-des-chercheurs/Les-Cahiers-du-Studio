@@ -224,7 +224,7 @@ export default {
   emits: ["open"],
   computed: {
     ...mapState(useUnseenStore, ["isUnseen"]),
-    // added from this browser and not seen yet: outlined
+    // added from this browser and not seen yet: a green dot
     is_unseen() {
       return this.isUnseen(this.media.$path);
     },
@@ -443,9 +443,24 @@ export default {
       0 6px 26px rgb(0 0 0 / 3%);
   }
 
-  // not seen yet: a green outline, until the media is opened
-  &.is--unseen {
-    box-shadow: 0 0 0 3px var(--c-vert_vif);
+  // not seen yet: a green dot in the top right corner, fading out once
+  // seen (hovered or opened). Ringed in white, for light and dark images
+  &::after {
+    content: "";
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--c-vert_vif);
+    box-shadow: 0 0 0 2px white;
+    opacity: 0;
+    transition: opacity 0.4s;
+    pointer-events: none;
+  }
+  &.is--unseen::after {
+    opacity: 1;
   }
 
   > img,
@@ -455,9 +470,9 @@ export default {
     object-fit: cover;
   }
 
-  // pages: whole
+  // pages: cover
   &.is--pdf > img {
-    object-fit: contain;
+    object-fit: cover;
   }
   &.is--audio,
   &.is--pdf,
@@ -613,6 +628,12 @@ export default {
   align-items: center;
   gap: 4px;
   pointer-events: none;
+  transition: right 0.4s;
+
+  // room for the dot of a media not seen yet
+  .is--unseen > & {
+    right: 22px;
+  }
 }
 
 .m_tile--author {

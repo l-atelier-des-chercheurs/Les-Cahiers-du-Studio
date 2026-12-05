@@ -65,7 +65,7 @@
             </RouterLink>
           </nav>
         </Teleport>
-        <!-- the medias outlined as not seen yet: each click goes to the one
+        <!-- the medias dotted as not seen yet: each click goes to the one
         added earliest, now seen, and the count goes down -->
         <button
           v-if="unseen_medias.length"
@@ -311,7 +311,7 @@ export default {
         !!this.open_media && !!this.cahier?.$files && !this.open_media_meta
       );
     },
-    // outlined as not seen yet, the one added earliest first ($date_created:
+    // dotted as not seen yet, the one added earliest first ($date_created:
     // ISO dates, in UTC, compared as strings)
     unseen_medias() {
       return (this.cahier?.$files || [])
@@ -350,7 +350,7 @@ export default {
     // string, not to sync on every change of a media's meta
     media_paths() {
       const files = this.cahier?.$files;
-      // the repères left out: never outlined as unseen
+      // the repères left out: never dotted as unseen
       return Array.isArray(files)
         ? files
             .filter((f) => f.$type !== "marker")
@@ -361,7 +361,7 @@ export default {
   },
   watch: {
     // opened, a media added or removed (by anyone), back after a cut: those
-    // this browser doesn't know yet are outlined until seen
+    // this browser doesn't know yet are dotted until seen
     media_paths: {
       immediate: true,
       handler(paths) {

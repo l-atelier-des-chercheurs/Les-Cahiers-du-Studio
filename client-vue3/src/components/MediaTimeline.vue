@@ -685,11 +685,22 @@ export default {
   writing-mode: horizontal-tb;
   transform: rotate(180deg);
 
-  // a folded day holding medias not seen yet
+  // a folded day holding medias not seen yet: a green dot on its top
+  // right, as on the tiles (turned with the label: bottom left here)
   &.has--unseen {
-    box-shadow:
-      0 0 0 2px var(--c-bg),
-      0 0 0 4px var(--c-vert_vif);
+    position: relative;
+
+    &::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      left: -1px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--c-vert_vif);
+      box-shadow: 0 0 0 2px var(--c-bg);
+    }
   }
 }
 
