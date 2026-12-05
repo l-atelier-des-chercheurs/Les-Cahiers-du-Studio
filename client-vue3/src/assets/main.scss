@@ -35,6 +35,7 @@
 
   // v2's @t-skipline, and its fractions
   --skipline: 1.5rem;
+  --spacing-large: calc(var(--skipline) * 2);
   --spacing-medium: var(--skipline);
   --spacing-small: calc(var(--skipline) / 2);
   --spacing-verysmall: calc(var(--skipline) / 4);

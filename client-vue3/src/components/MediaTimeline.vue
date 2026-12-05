@@ -10,6 +10,7 @@
     :class="{ 'is--resizing': !!resizing }"
     :style="sizes"
     @wheel="onWheel"
+    @scroll.passive="onScroll"
   >
     <p v-if="!columns.length" class="m_tl--empty">{{ $t("no_medias") }}</p>
 
@@ -31,8 +32,16 @@
         <span v-else class="visually-hidden">{{ column.title }}</span>
       </div>
 
-      <section v-else class="m_tl--day" :aria-label="column.label">
-        <h2 class="m_tl--dayLabel">
+      <section
+        v-else
+        class="m_tl--day"
+        :data-day="column.key"
+        :aria-label="column.label"
+      >
+        <h2
+          class="m_tl--dayLabel"
+          :class="{ 'is--stuck': stuck_day === column.key }"
+        >
           <button
             type="button"
             class="m_tl--dayToggle"
@@ -224,6 +233,8 @@ export default {
       failed_sizes: {},
       // the height of a day's parts, in rem
       segment_height: 0,
+      // the day whose label is stuck to the left edge, if any
+      stuck_day: null,
     };
   },
   computed: {
@@ -311,8 +322,11 @@ export default {
     },
     files() {
       this.scrollToMedia();
-      // the first day may only just have appeared
-      this.$nextTick(this.measureRows);
+      // the first day may only just have appeared; days may have moved
+      this.$nextTick(() => {
+        this.measureRows();
+        this.updateStuckDay();
+      });
     },
   },
   async mounted() {
@@ -326,6 +340,7 @@ export default {
   },
   beforeUnmount() {
     this.resize_observer.disconnect();
+    cancelAnimationFrame(this.stuck_frame);
   },
   methods: {
     ...mapActions(useContentStore, ["updateFile"]),
@@ -492,8 +507,8 @@ export default {
     },
     // a folded day holding medias not seen yet: its count is outlined
     dayHasUnseen(column) {
-      return column.segments.some(
-        (segment) => segment.medias.some((media) => this.isUnseen(media.$path))
+      return column.segments.some((segment) =>
+        segment.medias.some((media) => this.isUnseen(media.$path))
       );
     },
     toggleDay(key) {
@@ -501,8 +516,34 @@ export default {
       else this.folded_days[key] = true;
       const days = Object.keys(this.folded_days);
       writeJSON(this.storageKey(), days.length ? days : undefined);
-      // the unfolded day may be the first with medias
-      this.$nextTick(this.measureRows);
+      // the unfolded day may be the first with medias; the days after it
+      // have moved
+      this.$nextTick(() => {
+        this.measureRows();
+        this.updateStuckDay();
+      });
+    },
+    // once per frame at most
+    onScroll() {
+      if (this.stuck_frame) return;
+      this.stuck_frame = requestAnimationFrame(() => {
+        this.stuck_frame = null;
+        this.updateStuckDay();
+      });
+    },
+    // A day's label is stuck to the left edge once its day has begun to
+    // pass under it: the day overlapping that edge. CSS can tell
+    // (scroll-state queries) in Chromium only
+    updateStuckDay() {
+      const scroller = this.$refs.scroller;
+      if (!scroller) return;
+      const edge = scroller.scrollLeft;
+      let stuck = null;
+      for (const day of scroller.querySelectorAll(".m_tl--day")) {
+        if (day.offsetLeft >= edge) break;
+        if (day.offsetLeft + day.offsetWidth > edge) stuck = day.dataset.day;
+      }
+      this.stuck_day = stuck;
     },
     // the mouse wheel scrolls along the timeline
     onWheel(event) {
@@ -551,12 +592,18 @@ export default {
   position: relative;
   display: flex;
   height: 100%;
-  padding: var(--spacing-small) 0 var(--spacing-small) 5vw;
+  padding: var(--spacing-small) 0;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   user-select: none;
 
+  // room before the first day: a spacer and not a padding, so that the
+  // days' labels stick to the very edge (.m_tl--dayLabel)
+  &::before {
+    content: "";
+    flex: 0 0 5vw;
+  }
   // room for the + button, after the last day
   &::after {
     content: "";
@@ -579,14 +626,43 @@ export default {
 // the date, written from bottom to top on a grey rule the height of the
 // day, with the number of medias in a black dot. A click folds the day to
 // this label (a pill on a black rule), or unfolds it.
+// It sticks to the left edge while its day goes by, a reminder of the day
+// being looked at, until the next day pushes it away: the medias slide
+// under it, hidden by a band of the page's colour, faded on its right. The
+// band shows only once stuck (.is--stuck, see updateStuckDay): in place, it
+// would cut the repère's label that overlaps the day's label
 .m_tl--dayLabel {
-  position: relative;
+  position: sticky;
+  left: 0;
+  z-index: 3;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 var(--spacing-medium);
+  padding: 0 var(--spacing-medium);
   font-size: inherit;
+
+  // under the rule and the date
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(
+      to left,
+      transparent,
+      var(--c-bg) var(--spacing-large)
+    );
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  &.is--stuck::after {
+    opacity: 1;
+  }
 
   &::before {
     content: "";
@@ -599,10 +675,10 @@ export default {
 
   // folded: a black rule, and room for the « Déplier » tab
   &:has(.is--folded) {
-    margin-right: 2rem;
+    margin-right: calc(2rem - var(--spacing-medium));
 
     &::before {
-      border-left-color: var(--c-noir);
+      // border-left-color: var(--c-noir);
     }
   }
 }
