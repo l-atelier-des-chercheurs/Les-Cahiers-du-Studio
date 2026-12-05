@@ -129,12 +129,12 @@
           class="m_home--folders--card m_home--folders--card_createButton"
           @click="openCreateModal"
         >
-          <span>{{ $t("create_cahier") }}</span>
           <svg viewBox="0 0 46.99 46.99" aria-hidden="true">
             <circle cx="23.5" cy="23.5" r="23" />
             <line x1="23.5" y1="8.86" x2="23.5" y2="38.13" />
             <line x1="8.86" y1="23.5" x2="38.13" y2="23.5" />
           </svg>
+          <span>{{ $t("create_cahier") }}</span>
         </button>
 
         <article
@@ -143,73 +143,83 @@
           class="m_home--folders--card m_folder"
           :class="{ 'is--locked': !canOpenFolder(cahier, token_path) }"
         >
-          <h2 class="m_folder--title">
-            {{ cahier.title || cahier.$path.split("/").pop() }}
-          </h2>
-          <div class="m_folder--infos">
-            <div v-if="cahier.$status === 'private'" class="m_metaField">
-              <mark>{{ $t("private").toLowerCase() }}</mark>
-            </div>
-            <div v-if="cahier.$contributors === 'everyone'" class="m_metaField">
-              <mark>{{ $t("open_to_everyone") }}</mark>
-            </div>
-            <div v-if="cahier.$date_created" class="m_metaField">
-              <i>{{ $t("created_date") }}</i>
-              <div>{{ formatDate(cahier.$date_created) }}</div>
-            </div>
-            <div v-if="cahier.$date_modified" class="m_metaField">
-              <i>{{ $t("last_modified") }}</i>
-              <div>{{ formatDate(cahier.$date_modified) }}</div>
-            </div>
-          </div>
-          <hr />
-          <div class="m_folder--buttons">
-            <!-- private: listed, but only its contributors open it. Logged
-            out, the button logs in: the card opens if the account can -->
-            <template v-if="!canOpenFolder(cahier, token_path)">
-              <button
-                v-if="!is_logged_in"
-                type="button"
-                class="button button-round"
-                @click="$emit('login')"
+          <div class="m_folder--main">
+            <h2 class="m_folder--title">
+              <!-- stretched over the whole card (::after) -->
+              <RouterLink
+                v-if="canOpenFolder(cahier, token_path)"
+                :to="{
+                  name: 'cahier',
+                  params: { slug: cahier.$path.split('/').pop() },
+                }"
+                class="m_folder--link"
               >
-                <svg viewBox="0 0 46.99 46.99" aria-hidden="true">
-                  <circle class="_bg" cx="23.5" cy="23.5" r="23" />
-                  <rect x="15.5" y="21.5" width="16" height="12" />
-                  <path d="M18.5,21.5v-4a5,5,0,0,1,10,0v4" />
-                </svg>
-                <span class="text-cap font-verysmall">{{ $t("login") }}</span>
-              </button>
-              <div v-else class="button-round m_folder--locked">
-                <svg viewBox="0 0 46.99 46.99" aria-hidden="true">
-                  <circle class="_bg" cx="23.5" cy="23.5" r="23" />
-                  <rect x="15.5" y="21.5" width="16" height="12" />
-                  <path d="M18.5,21.5v-4a5,5,0,0,1,10,0v4" />
-                </svg>
-                <span class="text-cap font-verysmall">{{
-                  $t("contributors_only")
-                }}</span>
-              </div>
-            </template>
-            <RouterLink
-              v-else
-              :to="{
-                name: 'cahier',
-                params: { slug: cahier.$path.split('/').pop() },
-              }"
-              class="button button-round"
+                {{ cahier.title || cahier.$path.split("/").pop() }}
+              </RouterLink>
+              <template v-else>
+                {{ cahier.title || cahier.$path.split("/").pop() }}
+              </template>
+            </h2>
+            <div v-if="period(cahier)" class="m_folder--period">
+              {{ period(cahier) }}
+            </div>
+            <p v-if="cahier.description" class="m_folder--description">
+              {{ cahier.description }}
+            </p>
+            <div
+              v-if="
+                cahier.$status === 'private' ||
+                cahier.$contributors === 'everyone'
+              "
+              class="m_folder--tags"
             >
-              <svg viewBox="0 0 46.99 46.99" aria-hidden="true">
-                <circle class="_bg" cx="23.5" cy="23.5" r="23" />
-                <polyline
-                  points="33.33 23.74 33.33 33.96 23.11 33.96 12.88 33.96 12.88 23.74 12.88 13.52 23.11 13.52"
-                />
-                <polyline points="26.73 13.52 33.33 13.52 33.33 20.12" />
-                <line x1="33.05" y1="13.89" x2="22.1" y2="24.83" />
-              </svg>
-              <span class="text-cap font-verysmall">{{ $t("open") }}</span>
-            </RouterLink>
+              <span v-if="cahier.$status === 'private'" class="m_folder--tag">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <rect x="3.5" y="7.5" width="9" height="7" />
+                  <path d="M5.5,7.5v-2a2.5,2.5,0,0,1,5,0v2" />
+                </svg>
+                {{ $t("private_timeline") }}
+              </span>
+              <span
+                v-if="cahier.$contributors === 'everyone'"
+                class="m_folder--tag m_folder--tag_open"
+              >
+                {{ $t("open_to_everyone") }}
+              </span>
+            </div>
           </div>
+
+          <div class="m_folder--foot">
+            <!-- kept up to date by adc-core on every media added or
+            removed; missing until the first one -->
+            <span class="m_folder--count">
+              {{ $t("files_count", cahier.$files_count ?? 0) }}
+            </span>
+            <span v-if="lastDate(cahier)" class="m_folder--date">
+              {{ lastDate(cahier) }}
+            </span>
+          </div>
+
+          <!-- private: listed, but only its contributors open it. Logged
+          out, the card logs in: it opens if the account can -->
+          <footer
+            v-if="!canOpenFolder(cahier, token_path)"
+            class="m_folder--locked"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="3.5" y="7.5" width="9" height="7" />
+              <path d="M5.5,7.5v-2a2.5,2.5,0,0,1,5,0v2" />
+            </svg>
+            <button
+              v-if="!is_logged_in"
+              type="button"
+              class="textLink m_folder--link"
+              @click="$emit('login')"
+            >
+              {{ $t("login") }}
+            </button>
+            <span v-else>{{ $t("contributors_only") }}</span>
+          </footer>
         </article>
       </TransitionGroup>
 
@@ -246,6 +256,13 @@ const normalize = (text) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
+
+// "2026-11-03", a day without time: that day here, not at midnight UTC
+const toDate = (date) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return new Date(date);
+  const [year, month, day] = String(date).split("-").map(Number);
+  return new Date(year, month - 1, day);
+};
 
 export default {
   components: { CreateCahierModal, LiveStatus, FeedbackButtons },
@@ -384,10 +401,35 @@ export default {
       if (this.show_search) this.$nextTick(() => this.$refs.search?.focus());
       else this.search = "";
     },
-    formatDate(date) {
-      return new Date(date).toLocaleDateString(i18n.global.locale.value, {
-        dateStyle: "long",
+    formatDate(date, dateStyle = "long") {
+      return toDate(date).toLocaleDateString(i18n.global.locale.value, {
+        dateStyle,
       });
+    },
+    // the timeline's start and end, from its settings: "3–12 nov. 2026"
+    period({ start, end }) {
+      const [from, to] = [start, end].map(toDate);
+      const has_from = start && !isNaN(from);
+      const has_to = end && !isNaN(to);
+      const locale = i18n.global.locale.value;
+      if (has_from && has_to)
+        return new Intl.DateTimeFormat(locale, {
+          dateStyle: "medium",
+        }).formatRange(...(from <= to ? [from, to] : [to, from]));
+      if (has_from)
+        return this.$t("from_date", { date: this.formatDate(start) });
+      if (has_to) return this.$t("until_date", { date: this.formatDate(end) });
+      return "";
+    },
+    // its last change, or its creation if never changed since that day
+    lastDate({ $date_created, $date_modified }) {
+      const created = $date_created && this.formatDate($date_created, "medium");
+      const modified =
+        $date_modified && this.formatDate($date_modified, "medium");
+      if (modified && modified !== created)
+        return this.$t("modified_on", { date: modified });
+      if (created) return this.$t("created_on", { date: created });
+      return "";
     },
   },
 };
@@ -525,20 +567,15 @@ export default {
 /* CARDS */
 
 .m_home--folders {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  margin: var(--spacing-small) 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: var(--spacing-medium);
+  margin: var(--spacing-medium) var(--spacing-small);
 }
 
 .m_home--folders--card {
-  flex: 0 0 auto;
-  width: 235px;
-  max-width: calc(100% - var(--skipline));
   min-height: 200px;
-  margin: var(--spacing-small);
-  background-color: white;
-  color: black;
+  border-radius: var(--radius-button);
 }
 
 .m_home--folders--card_createButton {
@@ -547,89 +584,181 @@ export default {
   align-items: center;
   justify-content: center;
   gap: var(--spacing-small);
-  padding: var(--spacing-small);
+  padding: var(--spacing-medium);
+  border: 1px dashed var(--c-gris);
+  background-color: transparent;
+  color: var(--c-noir);
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
 
   svg {
-    width: 47px;
-    height: 47px;
+    width: 40px;
+    height: 40px;
     fill: none;
-    stroke: #333;
+    stroke: currentColor;
     stroke-miterlimit: 10;
+    transition: transform 0.2s;
   }
 
-  &:hover svg circle,
-  &:focus-visible svg circle {
-    fill: var(--c-gris_tresclair);
+  &:hover,
+  &:focus-visible {
+    border-color: var(--c-noir);
+    background-color: white;
+
+    svg {
+      transform: rotate(90deg);
+    }
   }
+}
+
+.m_folder {
+  position: relative;
+  display: flex;
+  flex-flow: column nowrap;
+  border-top: 4px solid var(--c-noir);
+  background-color: white;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+
+  // the whole card opens the timeline
+  &:has(.m_folder--link:hover) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
+  }
+}
+
+.m_folder--main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-flow: column nowrap;
+  gap: var(--spacing-small);
+  padding: var(--spacing-medium) var(--spacing-medium) var(--spacing-small);
 }
 
 .m_folder--title {
-  padding: var(--spacing-medium);
-  background-color: var(--c-noir);
-  color: white;
-  font-size: var(--font-size-large);
+  font-size: 1.35rem;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
-.m_folder--infos {
-  padding-top: var(--spacing-small);
-}
+.m_folder--link {
+  color: inherit;
+  text-decoration: none;
 
-.m_metaField {
-  margin: var(--spacing-small) var(--spacing-medium);
-  font-size: var(--font-size-small);
-  line-height: 1.25;
-}
-
-mark {
-  background-color: #ffff00;
-  color: black;
-}
-
-.m_folder hr {
-  margin: var(--spacing-small) var(--spacing-medium);
-}
-
-.m_folder--buttons {
-  display: flex;
-  justify-content: center;
-  padding: var(--spacing-verysmall) var(--spacing-small) var(--spacing-medium);
-
-  .button-round {
-    padding: var(--spacing-verysmall);
-
-    // v2's look even while it can't open anything yet
-    &:disabled {
-      opacity: 1;
-      cursor: default;
-    }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0 0;
+    z-index: 1;
   }
+
+  &:focus {
+    outline: 0;
+  }
+  &:focus-visible::after {
+    outline: 2px solid var(--c-gris);
+    outline-offset: 2px;
+  }
+}
+
+// right under the title
+.m_folder--period {
+  margin-top: calc(var(--spacing-small) * -0.5);
+  color: var(--c-gris_fonce);
+  font-size: var(--font-size-small);
+}
+
+.m_folder--description {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-size: var(--font-size-small);
+  line-height: 1.35;
+  white-space: pre-line;
+}
+
+.m_folder--tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-verysmall);
+}
+
+.m_folder--tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.1em 0.6em;
+  border-radius: 1em;
+  background-color: var(--c-gris_tresclair);
+  font-size: var(--font-size-small);
 
   svg {
-    fill: none;
-    stroke: #333;
-    stroke-miterlimit: 10;
-
-    ._bg {
-      fill: white;
-      stroke: var(--c-noir_light);
-    }
+    width: 0.9em;
+    height: 0.9em;
   }
+}
 
-  span {
-    margin-top: var(--spacing-verysmall);
-    letter-spacing: 0.1em;
-  }
+.m_folder--tag_open {
+  background-color: var(--c-jaune);
+}
+
+// the number of medias, and the last change
+.m_folder--foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--spacing-small);
+  margin: 0 var(--spacing-medium);
+  padding: var(--spacing-small) 0;
+  border-top: 1px solid var(--c-border);
+  font-size: var(--font-size-small);
+}
+
+.m_folder--date {
+  color: var(--c-gris_fonce);
+}
+
+.m_folder svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3px;
 }
 
 // seen by everyone, opened only by its contributors
 .m_folder--locked {
-  padding: var(--spacing-verysmall);
-  color: var(--c-gris);
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: var(--spacing-small) var(--spacing-medium);
+  background-color: var(--c-gris_tresclair);
+  color: var(--c-gris_fonce);
+  font-size: var(--font-size-small);
+
+  svg {
+    width: 1em;
+    height: 1em;
+  }
+
+  // logs in, from anywhere on the card
+  .m_folder--link {
+    text-decoration: underline;
+  }
 }
 
-.m_folder.is--locked .m_folder--title {
-  background-color: var(--c-gris);
+.m_folder.is--locked {
+  border-top-color: var(--c-gris);
+  box-shadow: none;
+
+  .m_folder--main {
+    color: var(--c-gris_fonce);
+  }
 }
 
 // new cahiers fade in
