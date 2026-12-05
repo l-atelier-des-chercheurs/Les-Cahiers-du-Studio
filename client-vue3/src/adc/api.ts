@@ -65,6 +65,10 @@ export type Feedback = {
   email?: string;
   context?: Record<string, unknown>;
   token_path?: Path;
+  // marked treated by an admin (adc-core 0.2.15+): when, and by whom
+  treated?: true;
+  treated_date?: string;
+  treated_by?: Path;
 };
 
 export function sendFeedback(feedback: {
@@ -79,6 +83,13 @@ export function sendFeedback(feedback: {
 
 export function getFeedback() {
   return request<Feedback[]>("GET", "_feedback");
+}
+
+// admins: answers the feedback, updated
+export function setFeedbackTreated(id: string, treated: boolean) {
+  return request<Feedback>("PATCH", `_feedback/${encodeURIComponent(id)}`, {
+    treated,
+  });
 }
 
 /* AUTH */

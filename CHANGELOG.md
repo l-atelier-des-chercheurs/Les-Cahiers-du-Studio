@@ -9,6 +9,7 @@ Ce qui change pour les personnes qui utilisent les Cahiers, de la version la plu
 - Chaque média a sa propre adresse : la partager ouvre le cahier et ce média. « Copier le lien » dans la fenêtre du média la met dans le presse-papiers. Le bouton retour du navigateur, ou le geste retour sur téléphone, ferme le média.
 - Les cahiers privés apparaissent dans la liste de l’accueil, pour tout le monde, mais seuls leurs contributeurs peuvent les ouvrir. Déconnecté, leur bouton propose de se connecter.
 - Le lien d’un cahier privé, ou d’un de ses médias, ouvert sans y avoir accès : un message le dit, avec de quoi se connecter (ou changer de compte). Une fois connecté, le cahier s’ouvre, et le média du lien aussi.
+- Administrateurs : dans les retours reçus, chacun peut être marqué comme traité. Il se replie alors sur une ligne, que l’on peut déplier, avec qui l’a traité et quand. Le titre de la liste compte ceux qui restent à traiter. C’est enregistré sur le serveur : tous les administrateurs le voient.
 
 ## 3.1.0 — 2026-11-30
 

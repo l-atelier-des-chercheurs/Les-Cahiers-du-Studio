@@ -4,7 +4,7 @@ import { readJSON, writeJSON } from "@/adc/storage";
 
 // Feedback on the app (a bug, an idea…): sent from the "Vos retours" panel
 // (FeedbackPanel.vue) by anyone, read by the instance's admins
-// (FeedbackListModal.vue). Kept by adc-core, out of the content, readable
+// (FeedbackListModal.vue), who mark them treated. Kept by adc-core, out of the content, readable
 // by admins only. For admins, those newer than the last time they opened
 // the list are counted on its button (FeedbackButtons.vue), in this
 // browser.
@@ -43,6 +43,13 @@ export const useFeedbackStore = defineStore("feedback", {
       } finally {
         this.is_loading = false;
       }
+    },
+    // admins: treated, or not any more; for everyone, as kept on the server
+    async setTreated(id, treated) {
+      const updated = await api.setFeedbackTreated(id, treated);
+      const index = this.list.findIndex((f) => f.id === id);
+      if (index !== -1 && updated) this.list[index] = updated;
+      return updated;
     },
     markAllSeen() {
       const newest = this.list[0]?.date;
