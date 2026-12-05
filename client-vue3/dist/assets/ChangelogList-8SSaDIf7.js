@@ -1,4 +1,4 @@
-import{p as e}from"../build.js";import{t}from"./i18n-s738l-FE.js";import{n}from"./markdown-utI3NjUR.js";import{N as r,Tt as i,d as a,f as o,g as s,i as c,j as l,l as u,t as d}from"./_plugin-vue_export-helper-DEwKEnfU.js";var f=`# Nouveautés
+import{p as e}from"../build.js";import{t}from"./i18n-DhPF1R0B.js";import{n}from"./markdown-utI3NjUR.js";import{N as r,Tt as i,d as a,f as o,g as s,i as c,j as l,l as u,t as d}from"./_plugin-vue_export-helper-DEwKEnfU.js";var f=`# Nouveautés
 
 Ce qui change pour les personnes qui utilisent les Cahiers, de la version la plus récente à la plus ancienne. L’appli affiche les nouveautés depuis la dernière version utilisée dans le navigateur.
 
