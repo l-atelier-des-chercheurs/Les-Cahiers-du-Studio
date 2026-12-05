@@ -171,7 +171,7 @@
       :total="sorted_medias.length"
       :all_keywords="all_keywords"
       @close="closeMedia"
-      @replaced="open_media = $event"
+      @replaced="navigateTo($event)"
       @prev="openSibling(-1)"
       @next="openSibling(1)"
     />
@@ -204,6 +204,14 @@ import { useUnseenStore } from "@/stores/unseen";
 import { useAppVersionStore } from "@/stores/appVersion";
 import { useFeedbackStore } from "@/stores/feedback";
 import { isInstanceAdmin } from "@/adc/rights";
+import { useNotificationsStore } from "@/stores/notifications";
+
+// a media in the URL: its meta's name, without ".meta.txt"
+const mediaName = (path_to_meta) =>
+  path_to_meta
+    .split("/")
+    .pop()
+    .replace(/\.meta\.txt$/, "");
 
 // under 700px: the top bar's buttons in a menu
 const NARROW = window.matchMedia("(max-width: 43.75rem)");
@@ -232,8 +240,10 @@ export default {
     UploadFilesModal,
   },
   props: {
-    // from the route: /:slug
+    // from the route: /:slug/:media?
     slug: { type: String, required: true },
+    // the media whose window is open
+    media: { type: String, default: "" },
   },
   data() {
     return {
@@ -245,10 +255,15 @@ export default {
       // …and comes back to its size: "browsed", the media whose window just
       // closed; "seen", from the top bar's count (flash.js)
       scroll_flash: "",
-      // the media whose window is open
-      open_media: "",
       // moved to another media with ← or →, since the window opened
       has_browsed: false,
+      // the window opened from its tile, grown; else from a link
+      from_tile: false,
+      // the last media whose window showed: removed while open, it closes
+      // without a word
+      shown_media: "",
+      // asked to close, until the URL follows
+      is_closing: false,
       is_narrow: NARROW.matches,
       is_menu_open: false,
       show_settings: false,
@@ -278,6 +293,10 @@ export default {
     sorted_medias() {
       return sortByDate(this.cahier?.$files || []);
     },
+    // the media whose window is open, from the URL
+    open_media() {
+      return this.media ? `${this.path_to_folder}/${this.media}.meta.txt` : "";
+    },
     open_media_index() {
       return this.sorted_medias.findIndex((m) => m.$path === this.open_media);
     },
@@ -285,6 +304,12 @@ export default {
     // is removed: the window closes
     open_media_meta() {
       return this.sorted_medias[this.open_media_index];
+    },
+    // in the URL, but not in the cahier once loaded: removed, or mistyped
+    missing_media() {
+      return (
+        !!this.open_media && !!this.cahier?.$files && !this.open_media_meta
+      );
     },
     // outlined as not seen yet, the one added earliest first ($date_created:
     // ISO dates, in UTC, compared as strings)
@@ -348,6 +373,30 @@ export default {
       this.closeFolder(old_path);
       this.open();
     },
+    // closed, from its window or with the browser's back: its tile back to
+    // its size; after ← or →, or opened from a link, the timeline scrolled
+    // to the last media seen (MediaTimeline, MediaGrid)
+    open_media(new_path, old_path) {
+      this.is_closing = false;
+      if (!old_path || new_path) return;
+      if (this.has_browsed || !this.from_tile) {
+        ungrow();
+        this.scrollTo(old_path, { flash: "browsed" });
+      } else closeTile(old_path);
+      this.has_browsed = false;
+      this.from_tile = false;
+    },
+    open_media_meta(meta) {
+      if (meta) this.shown_media = meta.$path;
+    },
+    // a link to a media removed or mistyped: said; removed while open (by
+    // anyone): the window just closes
+    missing_media(missing) {
+      if (!missing) return;
+      if (this.shown_media !== this.open_media)
+        this.notify(this.$t("media_not_found"), { type: "error" });
+      this.closeMedia();
+    },
     is_menu_open(open) {
       if (open)
         document.addEventListener("pointerdown", this.onPointerOutside, true);
@@ -395,6 +444,7 @@ export default {
       if (event.target.closest?.("a, button")) this.closeMenu();
     },
     ...mapActions(useContentStore, ["openFolder", "closeFolder"]),
+    ...mapActions(useNotificationsStore, ["notify"]),
     ...mapActions(useUnseenStore, {
       syncUnseen: "sync",
       addUnseen: "add",
@@ -414,29 +464,47 @@ export default {
       if (type !== "marker") this.addUnseen(path_to_meta);
       this.scrollTo(path_to_meta);
     },
-    // the timeline under the window stays still: scrolled once, on closing
+    // the media whose window is open, in the URL (or none: ""), the view
+    // (?vue=grille) kept
+    navigateTo(path_to_meta, { push = false } = {}) {
+      const params = { slug: this.slug };
+      if (path_to_meta) params.media = mediaName(path_to_meta);
+      const location = { name: "cahier", params, query: this.$route.query };
+      return push
+        ? this.$router.push(location)
+        : this.$router.replace(location);
+    },
+    // from its tile: the tile grows, as if it became the window. A step in
+    // the browser's history: its back closes the window
+    openMedia(path_to_meta) {
+      this.from_tile = true;
+      this.is_closing = false;
+      growTile(path_to_meta);
+      this.navigateTo(path_to_meta, { push: true });
+    },
+    // ← or →: in place of the open media, not another step. The timeline
+    // under the window stays still: scrolled once, on closing
     openSibling(offset) {
       const media = this.sorted_medias[this.open_media_index + offset];
-      if (media) {
-        this.open_media = media.$path;
-        this.has_browsed = true;
-      }
+      if (!media) return;
+      this.has_browsed = true;
+      this.navigateTo(media.$path);
     },
-    // after ← or →: the timeline shows the last media seen
-    // from its tile: the tile grows, as if it became the window
-    openMedia(path_to_meta) {
-      this.open_media = path_to_meta;
-      growTile(path_to_meta);
-    },
-    // the tile back to its size; after ← or →, the one of the last media
-    // seen, once scrolled to (MediaTimeline, MediaGrid)
+    // back to the step before the window, if it was this cahier: its
+    // browser's forward then reopens it. From a link: the cahier, in place.
+    // The rest once the URL follows: watch open_media
     closeMedia() {
-      if (this.has_browsed && this.open_media) {
-        ungrow();
-        this.scrollTo(this.open_media, { flash: "browsed" });
-      } else closeTile(this.open_media);
-      this.open_media = "";
-      this.has_browsed = false;
+      if (!this.open_media || this.is_closing) return;
+      this.is_closing = true;
+      const back = this.$router.options.history.state.back;
+      const previous = typeof back === "string" && this.$router.resolve(back);
+      if (
+        previous?.name === "cahier" &&
+        previous.params.slug === this.slug &&
+        !previous.params.media
+      )
+        this.$router.back();
+      else this.navigateTo("");
     },
     // the files sent (UploadFilesModal marks them unseen): scroll to the
     // earliest on the timeline
@@ -568,7 +636,7 @@ export default {
   }
 }
 
-// green, as the outline of the medias it counts
+// green, as the dot of the medias it counts
 .m_cahier--unseen {
   flex: 0 0 auto;
   padding: 0.15rem 0.6rem;

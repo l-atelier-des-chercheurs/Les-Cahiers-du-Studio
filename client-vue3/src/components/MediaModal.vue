@@ -314,6 +314,27 @@
         </svg>
         <span class="text-cap font-verysmall">{{ $t("download") }}</span>
       </a>
+      <!-- this media's address (/<cahier>/<media>), to share it -->
+      <button
+        type="button"
+        class="button-round m_media--action"
+        :class="{ 'is--active': is_link_copied }"
+        @click="copyLink"
+      >
+        <svg viewBox="0 0 49 49" aria-hidden="true">
+          <circle cx="24.5" cy="24.5" r="24" />
+          <path
+            d="M22.5,27.5l-2.8,2.8a4,4,0,0,1-5.7-5.7l4.2-4.2a4,4,0,0,1,5.7,0"
+          />
+          <path
+            d="M26.5,21.5l2.8-2.8a4,4,0,0,1,5.7,5.7l-4.2,4.2a4,4,0,0,1-5.7,0"
+          />
+          <line x1="21.5" y1="27.5" x2="27.5" y2="21.5" />
+        </svg>
+        <span class="text-cap font-verysmall" aria-live="polite">
+          {{ $t(is_link_copied ? "link_copied" : "copy_link") }}
+        </span>
+      </button>
       <!-- not played by every browser: converted, in place of the original -->
       <button
         v-if="can_edit && can_convert"
@@ -489,6 +510,7 @@ import { renderText } from "@/markdown";
 import { authorColor, farDate, formatDuration, readDateInput } from "@/medias";
 import { stopAll } from "@/playback";
 import { useContentStore } from "@/stores/content";
+import { useNotificationsStore } from "@/stores/notifications";
 import { useUnseenStore } from "@/stores/unseen";
 import BaseModal from "./BaseModal.vue";
 import FarDateConfirm from "./FarDateConfirm.vue";
@@ -580,6 +602,8 @@ export default {
       // to do next (save's "then"), null when not asked; then the date kept
       far_then: null,
       kept_date: "",
+      // "Lien copié", for a moment
+      is_link_copied: false,
       // seconds: where its tile was playing it, to carry on from there
       resume_at: null,
       form: this.formFrom(this.media),
@@ -798,6 +822,7 @@ export default {
   beforeUnmount() {
     this.is_unmounted = true;
     window.removeEventListener("keydown", this.onKeydown);
+    clearTimeout(this.link_copied_timeout);
   },
   methods: {
     // once its player knows its length: the tile's playback goes on
@@ -819,6 +844,7 @@ export default {
       "convertFile",
     ]),
     ...mapActions(useUnseenStore, ["markSeen"]),
+    ...mapActions(useNotificationsStore, ["notify"]),
     authorColor,
 
     // what the fields edit, from the media
@@ -895,6 +921,24 @@ export default {
       this.far_then = null;
       this.pending_action = "";
       this.$nextTick(() => this.$refs.date_input?.focus());
+    },
+    // the page's address is this media's (router.js: /:slug/:media?)
+    async copyLink() {
+      const url = window.location.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        this.is_link_copied = true;
+        clearTimeout(this.link_copied_timeout);
+        this.link_copied_timeout = setTimeout(
+          () => (this.is_link_copied = false),
+          2000
+        );
+      } catch {
+        this.notify(this.$t("copy_link_failed", { url }), {
+          type: "error",
+          duration: 0,
+        });
+      }
     },
     closeUnsaved() {
       this.far_then = null;

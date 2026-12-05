@@ -20,9 +20,11 @@ export const router = createRouter({
       name: "ui",
       component: () => import("@/views/UiView.vue"),
     },
-    // the cahier at "cahiers/<slug>"
+    // the cahier at "cahiers/<slug>", and maybe one of its medias, open: its
+    // meta's name without ".meta.txt" (/rencontres/texte-20.md), to share
+    // it. One route: the view stays, the media's window opens and closes
     {
-      path: "/:slug",
+      path: "/:slug/:media?",
       name: "cahier",
       component: CahierView,
       props: true,

@@ -6,6 +6,8 @@ Ce qui change pour les personnes qui utilisent les Cahiers, de la version la plu
 
 ## À venir
 
+- Chaque média a sa propre adresse : la partager ouvre le cahier et ce média. « Copier le lien » dans la fenêtre du média la met dans le presse-papiers. Le bouton retour du navigateur, ou le geste retour sur téléphone, ferme le média.
+
 ## 3.1.0 — 2026-11-30
 
 - Timeline : elle s’ouvre vite même quand un média a une date très éloignée des autres (une date de fichier en 1970, une faute de frappe dans l’année).
