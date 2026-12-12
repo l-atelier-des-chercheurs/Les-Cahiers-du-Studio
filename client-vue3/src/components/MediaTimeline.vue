@@ -174,6 +174,8 @@ const STEP = UNIT + GAP;
 const DEFAULT_SIZE = 4;
 const MIN_SIZE = 2;
 const MAX_W = 16;
+// a pause longer than this between two wheel events ends a gesture
+const WHEEL_LATCH_MS = 300;
 
 // A local day as a number of days, to count the empty days between two
 // days with medias rather than build each of them: one media dated 1970
@@ -549,10 +551,15 @@ export default {
     onWheel(event) {
       if (event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY))
         return;
-      // over a text longer than its tile: only the text scrolls, never the
-      // timeline, even at its top or bottom
-      const text = event.target.closest?.(".m_tile--text");
+      // a gesture that began scrolling the timeline goes on scrolling it,
+      // as long as its wheel events follow each other (a trackpad's
+      // inertia included), even once a text comes under the pointer
+      const latched = event.timeStamp < this.wheel_latched_until;
+      // otherwise, over a text longer than its tile: only the text
+      // scrolls, never the timeline, even at its top or bottom
+      const text = !latched && event.target.closest?.(".m_tile--text");
       if (text && text.scrollHeight > text.clientHeight + 1) return;
+      this.wheel_latched_until = event.timeStamp + WHEEL_LATCH_MS;
       // deltaMode 1: in lines
       const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
       this.$refs.scroller.scrollLeft += delta;
