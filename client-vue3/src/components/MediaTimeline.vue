@@ -955,20 +955,21 @@ export default {
   }
 }
 
-// v2's handles (MediaBlock.vue), on hover: small white pills inside the
-// tile, along the right edge, the bottom edge and in the corner, each in a
-// wider invisible area, easier to grab
+// v2's handles (MediaBlock.vue), on hover: white pills inside the tile,
+// along the right edge, the bottom edge and in the corner. Each one is
+// grabbed anywhere along its edge, in a strip as long as the edge (the
+// pill stays at its middle), the corner's square above both
 .m_tl--handle {
-  --pill-long: 15px;
+  --pill-long: 24px;
   --pill-short: 5px;
+  --strip: 16px;
+  --corner: 19px;
 
   position: absolute;
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
   // hidden handles let the pointer through: no resizing on touch screens
   opacity: 0;
   pointer-events: none;
@@ -979,13 +980,16 @@ export default {
     content: "";
     width: var(--pill-short);
     height: var(--pill-short);
-    border-radius: var(--pill-short);
-    background-color: white;
-    box-shadow: 0 0 4px rgb(0 0 0 / 83%);
-    transition: background-color 0.15s;
+    border-radius: var(--pill-long);
+    background-color: var(--c-noir);
+    box-shadow: 0 0 4px 2px rgb(255 255 255 / 85%);
+    transition:
+      background-color 0.15s,
+      transform 0.15s;
   }
-  &:hover::after {
-    background-color: #aaa;
+  &:hover::after,
+  .m_tl--item.is--resizing &::after {
+    transform: scale(1.2);
   }
 
   .m_tl--item:hover &,
@@ -995,9 +999,10 @@ export default {
   }
 
   &.is--right {
-    top: 50%;
+    top: 0;
     right: 0;
-    transform: translateY(-50%);
+    bottom: 0;
+    width: var(--strip);
     cursor: ew-resize;
 
     &::after {
@@ -1005,9 +1010,10 @@ export default {
     }
   }
   &.is--bottom {
+    right: 0;
     bottom: 0;
-    left: 50%;
-    transform: translateX(-50%);
+    left: 0;
+    height: var(--strip);
     cursor: ns-resize;
 
     &::after {
@@ -1015,9 +1021,17 @@ export default {
     }
   }
   &.is--corner {
+    z-index: 3;
     right: 0;
     bottom: 0;
+    width: var(--corner);
+    height: var(--corner);
     cursor: nwse-resize;
+
+    &::after {
+      width: calc(var(--pill-short) + 3px);
+      height: calc(var(--pill-short) + 3px);
+    }
   }
 }
 
