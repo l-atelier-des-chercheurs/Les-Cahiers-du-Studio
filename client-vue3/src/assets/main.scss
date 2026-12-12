@@ -320,6 +320,10 @@ small {
   &.form-error {
     color: #ff7e8a;
   }
+
+  &:first-child {
+    margin-top: 0;
+  }
 }
 
 // fields grouped in a black box, under their label
