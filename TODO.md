@@ -18,7 +18,7 @@ Tant que cette boucle n'est pas solide, tout le reste attend.
 - Vue Tableau (grille) et vue Liste
 - Export PDF / vidéo, QR codes
 - Filtres, calendrier, raccourcis clavier « boîtier »
-- Migration des contenus v2
+- Migration des contenus v2 : plan à part, dans `MIGRATION-V2-V3.md` (La Manufacture)
 
 ## Décisions (17/11/2026)
 
@@ -125,7 +125,11 @@ Reprendre `EditMedia.vue`, réduit à (`MediaModal.vue`) :
 - [x] `date_timeline` : date et heure, avec raccourcis (capture, import, maintenant)
 - [x] `caption` (« Étiquette » pour un repère)
 - [x] `keywords`, avec suggestions tirées du cahier
-- [ ] `color` : champ retiré de la fenêtre pour l'instant (les couleurs déjà enregistrées colorent toujours les repères de la timeline)
+- [ ] **`color` des repères** (décidé le 15/12, pour la migration v2) : le champ est dans le schéma, mais ni la fenêtre ni la timeline ne s'en servent. Le point d'un repère prend la couleur de son auteur (`markerColor()`, `MediaTimeline.vue`).
+  - Reprendre la palette v2 : blanc (par défaut, pas de couleur), rouge, bleu, vert, violet, orange, jaune.
+  - Un choix de couleur dans la fenêtre d'un repère.
+  - Dans la timeline (et la grille) : à décider si la couleur du repère remplace celle de l'auteur sur le point, ou colore l'étiquette.
+  - Repères colorés en v2 : 6 à la Manufacture (rouges), repris par la migration (`MIGRATION-V2-V3.md`).
 - [x] Auteurs
 - [x] Supprimer le média (avec confirmation intégrée à la page)
 - [x] Télécharger, médias précédent / suivant (flèches et clavier), avertissement si modifications non enregistrées
