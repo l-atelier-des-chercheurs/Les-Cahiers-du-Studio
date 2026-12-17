@@ -2,7 +2,7 @@
   <!-- In the top bars: "Vos retours" opens the prototype's panel
   (FeedbackPanel.vue, in App.vue), with a dot while what's new isn't seen.
   For the instance's admins, the feedback received too, with how many are
-  new (FeedbackListModal.vue). -->
+  new (FeedbackListModal.vue), and every account (AccountsModal.vue). -->
   <div class="m_feedbackButtons">
     <button
       type="button"
@@ -31,10 +31,20 @@
       </span>
     </button>
 
+    <button
+      v-if="is_admin"
+      type="button"
+      class="m_feedbackButtons--received"
+      @click="show_accounts = true"
+    >
+      {{ $t("accounts") }}
+    </button>
+
     <!-- out of the top bar: in a cahier's menu on narrow screens, which
     closes and hides as it opens -->
     <Teleport to="body">
       <FeedbackListModal v-if="show_list" @close="show_list = false" />
+      <AccountsModal v-if="show_accounts" @close="show_accounts = false" />
     </Teleport>
   </div>
 </template>
@@ -49,6 +59,7 @@ import { useSessionStore } from "@/stores/session";
 
 export default {
   components: {
+    AccountsModal: defineAsyncComponent(() => import("./AccountsModal.vue")),
     FeedbackListModal: defineAsyncComponent(
       () => import("./FeedbackListModal.vue")
     ),
@@ -57,6 +68,7 @@ export default {
   data() {
     return {
       show_list: false,
+      show_accounts: false,
     };
   },
   computed: {

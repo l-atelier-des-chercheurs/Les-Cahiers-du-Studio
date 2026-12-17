@@ -6,6 +6,9 @@ Ce qui change pour les personnes qui utilisent les Cahiers, de la version la plu
 
 ## À venir
 
+- Administrateurs de l’instance : un bouton « Comptes » liste tous les comptes, avec une recherche et un tri. Pour chacun : ses médias, sa dernière contribution et ses timelines. On peut lui donner un nouveau mot de passe, le nommer admin de l’instance, le fusionner dans un autre compte (pour un doublon) ou le supprimer.
+- Sécurité : un mot de passe changé par un admin déconnecte maintenant la personne de tous ses appareils. Avant, c’était l’admin qui était déconnecté de ses autres appareils.
+
 ## 3.1.1-0 — 2026-12-05
 
 - Chaque média a sa propre adresse : la partager ouvre le cahier et ce média. « Copier le lien » dans la fenêtre du média la met dans le presse-papiers. Le bouton retour du navigateur, ou le geste retour sur téléphone, ferme le média.

@@ -52,6 +52,8 @@ Les VPS installés maintenant ne doivent pas demander de migration v3 → v3'.
 ### Problèmes d'adc-core
 
 - [x] **Droits trop larges** (corrigé en 0.2.3) : avec `$can_be_created_by: "logged-in"`, `_canContributeToFolder` laisse passer tout auteur connecté sur les routes des fichiers *dans* un cahier. `makePathFromReq` remplit aussi `path_to_type` pour ces routes. N'importe quel auteur connecté peut donc envoyer, modifier et supprimer des médias dans tous les cahiers, et lire les cahiers privés. Dans dodoc, `authors` (`everyone`) et `chats` (`logged-in`) sont concernés de la même façon.
+- [x] **Mot de passe changé par un admin** (corrigé dans adc-core 0.2.16) : les sessions fermées étaient celles de l'admin, pas celles du compte modifié, et le hash du nouveau mot de passe partait dans la réponse et dans `folderUpdated`.
+- [ ] **E-mails des comptes lisibles par tous** : `GET /_api2/authors` renvoie le champ `email` de chaque compte à n'importe qui (la fenêtre de connexion charge cette liste). Ne l'envoyer qu'au compte lui-même et aux admins de l'instance.
 - [ ] **Liste qui laisse voir les cahiers privés** : `GET /_api2/cahiers` renvoie tous les cahiers, privés compris (titre, description, couverture). Voir le `// todo` dans `_getFolders`. Ouvrir un cahier privé, lui, est bien protégé par `_restrictIfPrivate`.
 - [x] **Type `datetime`** (ajouté en 0.2.5) : stocké comme `$date_created`, en UTC avec les millisecondes. Cahiers dépend maintenant d'adc-core `^0.2.5`.
 
@@ -68,6 +70,12 @@ Les VPS installés maintenant ne doivent pas demander de migration v3 → v3'.
 - [x] Connexion minimale : choix d'un auteur et mot de passe
 - [x] Création d'auteur (lien « Créer un compte » dans la fenêtre de connexion)
 - [ ] Saisie du mot de passe général quand l'instance en a un
+- [ ] Champ de recherche dans le choix de l'auteur à la connexion : une liste déroulante de 61 comptes (Manufacture) est pénible à parcourir
+- [x] **Liste des comptes, pour les admins de l'instance** (décidé le 16/12, fait le 17/12 : `AccountsModal.vue`, bouton « Comptes » à côté de « Retours reçus ») : une fenêtre ouverte depuis la barre du haut, comme la liste des retours. Pas une page : une adresse `/comptes` entrerait en conflit avec un cahier de ce nom (router `/:slug`). Pas de liste publique : les noms sont déjà visibles dans la fenêtre de connexion, et les admins d'un cahier choisissent déjà ses contributeurs dans ses réglages. Utile surtout après la migration de la Manufacture (comptes inactifs, quasi-doublons `delia` / `delia-krayenbuhl`).
+  - Pour chaque compte : nombre de médias, cahiers où il est admin ou contributeur, date de la dernière contribution
+  - Réinitialiser un mot de passe : les comptes migrés n'ont sans doute pas d'e-mail, la récupération par e-mail ne leur servira pas. adc-core le permet déjà à un admin de l'instance (`PATCH authors/<slug>` avec `$password`).
+  - Supprimer un compte, ou fusionner un doublon dans un autre (réattribuer ses `$authors` et ses places dans `$admins` / `$contributors`)
+  - Nommer ou retirer un admin de l'instance (`$admins` de l'instance)
 
 ## 2. Bouton + et import
 
