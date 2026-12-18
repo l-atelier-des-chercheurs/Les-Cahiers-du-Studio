@@ -65,6 +65,28 @@
             </RouterLink>
           </nav>
         </Teleport>
+        <!-- the medias dotted as not seen yet: each click goes to the one
+        added earliest, now seen, and the count goes down -->
+        <button
+          v-if="unseen_medias.length"
+          type="button"
+          class="m_cahier--unseen"
+          :title="$t('show_next_unseen')"
+          @click="showNextUnseen"
+        >
+          {{ $t("unseen_count", unseen_medias.length) }}
+        </button>
+      </div>
+
+      <Teleport defer to="#m_cahier--menuPanel" :disabled="!is_narrow">
+        <FeedbackButtons
+          class="m_cahier--prototype"
+          @feedback="$emit('feedback')"
+        />
+      </Teleport>
+
+      <!-- on the right: the filter, then the live status -->
+      <div class="m_cahier--end">
         <!-- the filter (FilterPanel.vue): once one is chosen, how many
         medias it shows, and a cross to show them all again -->
         <div v-if="cahier?.$files" class="m_cahier--filter">
@@ -97,31 +119,11 @@
             ✕
           </button>
         </div>
-        <!-- the medias dotted as not seen yet: each click goes to the one
-        added earliest, now seen, and the count goes down -->
-        <button
-          v-if="unseen_medias.length"
-          type="button"
-          class="m_cahier--unseen"
-          :title="$t('show_next_unseen')"
-          @click="showNextUnseen"
-        >
-          {{ $t("unseen_count", unseen_medias.length) }}
-        </button>
-      </div>
-
-      <Teleport defer to="#m_cahier--menuPanel" :disabled="!is_narrow">
-        <FeedbackButtons
-          class="m_cahier--prototype"
-          @feedback="$emit('feedback')"
+        <LiveStatus
+          :explanation="$t('live_explanation_cahier')"
+          :can_publish="can_contribute"
         />
-      </Teleport>
-
-      <LiveStatus
-        class="m_cahier--live"
-        :explanation="$t('live_explanation_cahier')"
-        :can_publish="can_contribute"
-      />
+      </div>
 
       <!-- narrow screens: the views and the other buttons, behind ☰; it
       closes once one is chosen, on Esc, or on a click elsewhere -->
@@ -706,12 +708,12 @@ export default {
   min-height: 0;
 }
 
-// over the timeline, under the top bar's filter button
+// over the timeline, under the top bar's filter button, on the right
 .m_cahier--filters {
   position: absolute;
   z-index: 20;
   top: var(--spacing-small);
-  left: var(--spacing-small);
+  right: var(--spacing-small);
 }
 
 .m_cahier--filter {
@@ -776,8 +778,12 @@ export default {
   gap: var(--spacing-verysmall);
 }
 
-.m_cahier--live {
+.m_cahier--end {
   justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-small);
+  min-width: 0;
 }
 
 .m_cahier--view {
@@ -806,7 +812,7 @@ export default {
 }
 
 // back, title and views on the left, the prototype's message in the
-// middle, the live status on the right; on narrow screens, one line still:
+// middle, the filter and the live status on the right; on narrow screens, one line still:
 // the title cut short, the message small, against the live status
 .m_cahier--header {
   display: grid;
