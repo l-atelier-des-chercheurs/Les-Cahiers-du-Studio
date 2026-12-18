@@ -6,6 +6,8 @@ Ce qui change pour les personnes qui utilisent les Cahiers, de la version la plu
 
 ## À venir
 
+## 3.1.1-alpha.2 — 2026-12-18
+
 - Envoi de fichiers sur un réseau faible (la 5G d’un téléphone en résidence) : quand la connexion coupe pendant l’envoi, il reprend de lui-même, jusqu’à 3 fois, après une courte pause. La fenêtre d’import affiche « essai 2/4 ». Si ça échoue encore, le message dit que c’est la connexion et propose de réessayer plus tard, en Wi-Fi.
 - Sites web : un site s’ajoute en 3 secondes environ, le temps d’en faire l’aperçu, au lieu d’une dizaine. Un site qui ne répond pas ne bloque plus l’ajout pendant plusieurs minutes. Les sites en `http://` dont la version `https` est cassée ont maintenant un aperçu. Sans aperçu, la tuile affiche « WWW » au lieu de « TXT ».
 - Timeline : le bouton de lecture d’un son ou d’une vidéo reste cliquable au-dessus des poignées pour redimensionner la tuile.
