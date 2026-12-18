@@ -261,6 +261,8 @@
   "upload_failed": "Échec",
   "retry": "Réessayer",
   "finish": "Terminer",
+  "upload_changes_not_saved": "Certaines modifications n’ont pas pu être enregistrées (voir plus haut).",
+  "close_without_saving": "Fermer sans les enregistrer",
   "uploads_in_progress": "Des fichiers sont encore en cours d’envoi : fermer cette fenêtre les arrête.",
   "uploads_leave": "Des fichiers sont encore en cours d’envoi. Quitter cette timeline les arrête : quitter quand même ?",
   "continue_import": "Continuer l’import",

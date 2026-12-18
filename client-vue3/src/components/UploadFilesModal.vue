@@ -1,11 +1,14 @@
 <template>
   <!-- v2's UploadFile.vue: the chosen files are sent one by one, each with
   its progress. Once sent, each shows what adc-core extracted from it, and
-  its date on the timeline can be changed right away. -->
+  its date on the timeline can be chosen. The dates, captions and name are
+  only saved when the window closes: saved at each change, the timeline
+  moved behind the window, and the date field lost its focus while typed. -->
   <!-- a far date not kept yet: asked about before finishing -->
   <BaseModal
     wide
     :disabled="is_busy || items.some((item) => item.far_date)"
+    :busy="is_saving"
     @close="requestClose"
     @submit="close"
   >
@@ -18,13 +21,7 @@
     remembered by this browser (contributor.js) -->
     <div class="m_modal--field">
       <label for="upload_name">{{ $t("your_name") }}</label>
-      <input
-        id="upload_name"
-        v-model="name"
-        type="text"
-        autocomplete="name"
-        @change="applyName"
-      />
+      <input id="upload_name" v-model="name" type="text" autocomplete="name" />
       <small>{{ $t("your_name_instructions") }}</small>
     </div>
 
@@ -95,7 +92,6 @@
             rows="2"
             :aria-label="$t('caption')"
             :placeholder="$t('caption_placeholder')"
-            @change="applyCaption(item)"
           />
         </div>
 
@@ -112,7 +108,6 @@
                   'is--active':
                     !item.show_custom && isCurrentDate(item, option.date),
                 }"
-                :disabled="item.is_saving"
                 @click="pickDate(item, option.date)"
               >
                 {{ $t(option.label) }}
@@ -125,7 +120,6 @@
                 class="m_upload--choice"
                 :class="{ 'is--active': item.show_custom || isCustom(item) }"
                 :aria-expanded="item.show_custom"
-                :disabled="item.is_saving"
                 @click="item.show_custom = !item.show_custom"
               >
                 {{ $t("custom_date") }}
@@ -141,7 +135,6 @@
               class="m_upload--custom"
               :aria-label="$t('custom_date')"
               :value="toInputValue(currentDate(item))"
-              :disabled="item.is_saving"
               @change="onCustomDate(item, $event)"
               @blur="askFar(item)"
               @keydown.enter.prevent="$event.target.blur()"
@@ -180,6 +173,33 @@
       </button>
       <button type="button" class="m_upload--choice is--danger" @click="close">
         {{ $t("stop_import") }}
+      </button>
+    </div>
+
+    <!-- closing: some changes refused by the server (each says why, above) -->
+    <div
+      v-if="save_failed"
+      ref="save_failed"
+      class="m_modal--field m_upload--confirm"
+      role="alertdialog"
+      aria-labelledby="upload_save_failed_text"
+    >
+      <p id="upload_save_failed_text">{{ $t("upload_changes_not_saved") }}</p>
+      <button
+        type="button"
+        class="m_upload--choice is--active"
+        :disabled="is_saving"
+        @click="close"
+      >
+        {{ $t("retry") }}
+      </button>
+      <button
+        type="button"
+        class="m_upload--choice is--danger"
+        :disabled="is_saving"
+        @click="closeWithoutSaving"
+      >
+        {{ $t("close_without_saving") }}
       </button>
     </div>
 
@@ -271,8 +291,11 @@ export default {
         // what adc-core sends back
         meta: undefined,
         preview_url: undefined,
-        is_saving: false,
-        // typed here, sent with the file, or saved once it is sent
+        // its date on the timeline, as chosen here: saved on closing. By
+        // default, the capture date
+        date: "",
+        // typed here, sent with the file if typed before, else saved on
+        // closing
         caption: "",
         // the caption field, unfolded
         show_caption: false,
@@ -288,6 +311,11 @@ export default {
       })),
       is_running: false,
       confirm_close: false,
+      // closing: the changes on their way to the server
+      is_saving: false,
+      save_failed: false,
+      // closed by close(): nothing left to save when unmounted
+      is_closed: false,
     };
   },
   computed: {
@@ -310,6 +338,14 @@ export default {
     count_done() {
       return this.items.filter((item) => item.status === "done").length;
     },
+    has_changes() {
+      return this.items.some((item) => this.changesOf(item));
+    },
+    // closing or reloading the tab would lose files being sent, or changes
+    // not saved yet
+    warns_on_unload() {
+      return this.is_busy || this.has_changes;
+    },
   },
   watch: {
     // closing or reloading the tab while files are sent: the browser asks
@@ -317,7 +353,12 @@ export default {
       immediate: true,
       handler(busy) {
         this.is_sending = busy;
-        if (busy) window.addEventListener("beforeunload", this.onBeforeUnload);
+      },
+    },
+    warns_on_unload: {
+      immediate: true,
+      handler(warns) {
+        if (warns) window.addEventListener("beforeunload", this.onBeforeUnload);
         else window.removeEventListener("beforeunload", this.onBeforeUnload);
       },
     },
@@ -328,6 +369,10 @@ export default {
     this.makePreviews();
   },
   beforeUnmount() {
+    // gone without closing (the cahier left): the changes are saved all
+    // the same, by the store, without anyone to say if they fail
+    if (!this.is_closed)
+      for (const item of this.items) this.saveChanges(item).catch(() => {});
     window.removeEventListener("beforeunload", this.onBeforeUnload);
     this.abort_controller.abort();
     for (const item of this.items)
@@ -375,18 +420,11 @@ export default {
         item.progress = 1;
         item.status = "done";
         item.sent_caption = uploaded_meta.caption || "";
-        // typed while the file was on its way
-        await this.applyCaption(item);
+        // by default, the capture date: saved on closing, as the others
+        item.date =
+          uploaded_meta.$date_created || uploaded_meta.date_timeline || "";
         // outlined in the cahier until seen
         this.addUnseen(uploaded_meta.$path);
-        // by default, the capture date
-        if (
-          !this.isSameDate(
-            uploaded_meta.date_timeline,
-            uploaded_meta.$date_created
-          )
-        )
-          await this.setDate(item, uploaded_meta.$date_created);
       } catch (err) {
         if (err.code === "upload_aborted") return;
         item.status = "failed";
@@ -405,28 +443,30 @@ export default {
           document.getElementById(`upload_caption_${item.id}`)?.focus()
         );
     },
-    // the caption of a file already sent; the others take it when sent
-    async applyCaption(item) {
+    // what changed on a file sent, since: its caption, its date, the name
+    // (given once some files were sent: on them too). null if nothing
+    changesOf(item) {
+      if (item.status !== "done") return null;
+      const data = {};
       const caption = item.caption.trim();
-      if (item.status !== "done" || caption === item.sent_caption) return;
-      try {
-        await this.updateFile(item.meta.$path, { caption });
-        item.sent_caption = caption;
-      } catch (err) {
-        item.error = this.errorMessage(err);
-      }
-    },
-    // a name given once some files are sent: on them too
-    async applyName() {
+      if (caption !== item.sent_caption) data.caption = caption;
+      // the same moment may be written otherwise by the server
+      if (
+        item.date &&
+        new Date(item.date).getTime() !==
+          new Date(item.meta.date_timeline).getTime()
+      )
+        data.date_timeline = item.date;
       const $credits = this.name.trim();
-      for (const item of this.items)
-        if (item.status === "done" && (item.meta.$credits || "") !== $credits)
-          try {
-            await this.updateFile(item.meta.$path, { $credits });
-            item.meta = { ...item.meta, $credits };
-          } catch (err) {
-            item.error = this.errorMessage(err);
-          }
+      if ((item.meta.$credits || "") !== $credits) data.$credits = $credits;
+      return Object.keys(data).length ? data : null;
+    },
+    async saveChanges(item) {
+      const data = this.changesOf(item);
+      if (!data) return;
+      await this.updateFile(item.meta.$path, data);
+      item.meta = { ...item.meta, ...data };
+      if ("caption" in data) item.sent_caption = data.caption;
     },
     retry(item) {
       item.status = "pending";
@@ -443,16 +483,9 @@ export default {
 
     /* DATE ON THE TIMELINE */
 
-    // the meta as kept up to date by the cahier's room, or as sent back
-    liveMeta(item) {
-      return (
-        this.getFolder(this.path_to_folder)?.$files?.find(
-          (f) => f.$path === item.meta.$path
-        ) || item.meta
-      );
-    },
+    // as chosen here, saved on closing
     currentDate(item) {
-      return this.liveMeta(item).date_timeline;
+      return item.date || item.meta.date_timeline;
     },
     // the dates this file offers: without duplicates
     dateOptions(item) {
@@ -501,7 +534,7 @@ export default {
         this.isCurrentDate(item, o.date)
       );
     },
-    // saved at each change, unless far: a year being typed (0002, 0020…
+    // kept at each change, unless far: a year being typed (0002, 0020…
     // before 2025) is, and is asked about only if still there when leaving
     // the field
     onCustomDate(item, event) {
@@ -534,19 +567,10 @@ export default {
       item.show_custom = false;
       this.setDate(item, date);
     },
-    async setDate(item, date) {
+    setDate(item, date) {
       if (!date) return;
-      item.is_saving = true;
+      item.date = date;
       item.date_error = "";
-      try {
-        await this.updateFile(item.meta.$path, { date_timeline: date });
-        // until the room's fileUpdated event, if the cahier isn't open
-        item.meta = { ...item.meta, date_timeline: date };
-      } catch (err) {
-        item.date_error = this.errorMessage(err);
-      } finally {
-        item.is_saving = false;
-      }
     },
 
     /* DISPLAY */
@@ -612,6 +636,7 @@ export default {
     },
 
     async requestClose() {
+      if (this.is_saving) return;
       if (!this.is_busy) return this.close();
       this.confirm_close = true;
       await this.$nextTick();
@@ -621,8 +646,38 @@ export default {
       });
       this.$refs.continue_button?.focus({ preventScroll: true });
     },
-    // with the files sent, for the cahier to scroll to them
-    close() {
+    // the changes saved first (all of them, at once); some refused: said,
+    // to try again or give up. Then with the files sent, for the cahier to
+    // scroll to them, at their new dates
+    async close() {
+      if (this.is_saving) return;
+      this.confirm_close = false;
+      this.is_saving = true;
+      this.save_failed = false;
+      const results = await Promise.allSettled(
+        this.items.map(async (item) => {
+          try {
+            await this.saveChanges(item);
+          } catch (err) {
+            item.error = this.errorMessage(err);
+            throw err;
+          }
+        })
+      );
+      this.is_saving = false;
+      if (results.some((r) => r.status === "rejected")) {
+        this.save_failed = true;
+        await this.$nextTick();
+        this.$refs.save_failed?.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest",
+        });
+        return;
+      }
+      this.closeWithoutSaving();
+    },
+    closeWithoutSaving() {
+      this.is_closed = true;
       this.$emit(
         "close",
         this.items
