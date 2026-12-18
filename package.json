@@ -30,7 +30,7 @@
     "npm": "*"
   },
   "dependencies": {
-    "adc-core": "github:l-atelier-des-chercheurs/adc-core#semver:^0.2.16"
+    "adc-core": "github:l-atelier-des-chercheurs/adc-core#semver:^0.2.18"
   },
   "allowScripts": {
     "ffmpeg-static": true,
