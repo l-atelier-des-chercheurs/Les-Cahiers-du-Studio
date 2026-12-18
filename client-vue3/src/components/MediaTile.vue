@@ -65,15 +65,20 @@
     </svg>
 
     <img
-      v-else-if="thumb"
+      v-else-if="thumb && !thumb_failed"
       :src="thumb"
       :srcset="srcset || undefined"
       :sizes="sizes || undefined"
       alt=""
       loading="lazy"
       decoding="async"
+      @error="thumb_failed = true"
     />
 
+    <!-- a link without its page's preview: WWW, not its file's .txt -->
+    <span v-else-if="type === 'url'" class="m_tile--placeholder text-cap"
+      >WWW</span
+    >
     <span v-else class="m_tile--placeholder text-cap">{{ extension }}</span>
 
     <!-- a sound played in place: its waveform stays shown -->
@@ -349,6 +354,8 @@ export default {
       // the tile's size on screen, in CSS pixels
       tile_width: 0,
       tile_height: 0,
+      // the thumb did not load: the placeholder instead
+      thumb_failed: false,
       SOUND_BARS,
       is_playing: false,
       // 0 to 1, while playing
@@ -357,6 +364,12 @@ export default {
       current_time: 0,
       player_duration: 0,
     };
+  },
+  watch: {
+    // a new thumb (the preview made again): tried again
+    thumb() {
+      this.thumb_failed = false;
+    },
   },
   created() {
     if (this.type === "text") loadRenderer();
