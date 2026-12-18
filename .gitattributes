@@ -1,1 +1,2 @@
 *.txt    -text
+client-vue3/dist/** -diff linguist-generated
