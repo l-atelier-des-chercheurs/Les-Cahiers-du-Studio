@@ -449,8 +449,11 @@ export default {
     outline-offset: 2px;
   }
 
+  // above its neighbours, for its shadow; not in the timeline, where its
+  // square lifts it instead (MediaTimeline.vue), the play button above the
+  // handles
   &:hover {
-    z-index: 1;
+    z-index: var(--tile-hover-z, 1);
     box-shadow:
       0 2px 10px rgb(0 0 0 / 19%),
       0 6px 26px rgb(0 0 0 / 3%);
@@ -565,6 +568,7 @@ export default {
 }
 
 .m_tile--playButton {
+  z-index: var(--tile-play-z, auto);
   transition: background-color 0.2s ease-out;
 
   svg {

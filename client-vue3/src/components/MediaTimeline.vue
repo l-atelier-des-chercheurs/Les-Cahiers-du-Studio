@@ -903,9 +903,17 @@ export default {
 
 .m_tl--item {
   position: relative;
+  // its own layer: the tile, its play button and the handles inside it,
+  // lifted above its neighbours on hover
+  z-index: 0;
   display: flex;
   min-width: 0;
   min-height: 0;
+
+  &:hover,
+  &.is--resizing {
+    z-index: 1;
+  }
 
   // its new size was refused: a red outline, and a short shake back
   &.is--failed > :first-child {
@@ -917,10 +925,13 @@ export default {
     }
   }
 
-  // the tile fills its squares
+  // the tile fills its squares. Not a layer of its own: its play button
+  // stays above the handles (2, the corner's 3)
   > :first-child {
     flex: 1 1 auto;
     --tile-ratio: auto;
+    --tile-hover-z: auto;
+    --tile-play-z: 4;
   }
 }
 
