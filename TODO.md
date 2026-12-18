@@ -17,7 +17,7 @@ Tant que cette boucle n'est pas solide, tout le reste attend.
 - WriteUp collaboratif (ShareDB)
 - Vue Tableau (grille) et vue Liste
 - Export PDF / vidéo, QR codes
-- Filtres, calendrier, raccourcis clavier « boîtier »
+- Calendrier, raccourcis clavier « boîtier »
 - Migration des contenus v2 : plan à part, dans `MIGRATION-V2-V3.md` (La Manufacture)
 
 ## Décisions (17/11/2026)
@@ -106,6 +106,11 @@ Reprendre le bouton + de la v2 (`ImportMedias.vue`) : un bouton rond qui déplie
 - [x] Faire défiler jusqu'à un média qu'on vient d'ajouter (Texte, Repère, Lien, et fichiers importés à la fermeture de la fenêtre d'import)
 - [x] Médias ajoutés depuis ce navigateur entourés de vert jusqu'à ce qu'on les ouvre
 - [x] Cliquer sur un média (ou un repère) ouvre sa fenêtre
+
+- [ ] **Filtres et sens des couleurs** (décidé le 18/12) : les couleurs suivent les auteurs, ce qui empêche de leur donner un sens. Le menu de filtres sert aussi de légende : on le construit d'abord, pour essayer les couleurs pour de vrai.
+  - [x] Étape 1, filtrer (`filters.js`, `FilterPanel.vue`) : bouton « Filtrer » dans l'en-tête du cahier, « 12 / 340 » et une croix quand un filtre est actif. Auteurs (avec leur point de couleur, et le nom libre des contributions sans compte), mots-clés, types, chacun avec le nombre de médias qu'il montrerait. Dans une section, les choix s'additionnent ; entre sections, ils se restreignent. Les médias écartés sont masqués, les repères restent. Le filtre est dans l'adresse (`?auteur=delia&mot=répétition`) : un lien partagé montre la même sélection. ← → dans la fenêtre d'un média parcourent ce qui est affiché.
+  - [ ] Étape 2, « Couleurs : Auteurs | Mots-clés » en tête du même panneau, rangé dans le navigateur pour essayer. En mode mots-clés : une couleur calculée par mot-clé, un point par mot-clé sur la tuile (trois au plus), les médias sans mot-clé neutres. À observer avec les mots-clés réels de la Manufacture : trop nombreux, fautes de frappe ?
+  - [ ] Étape 3, décider : si ça marche, les admins choisissent la couleur de certains mots-clés (enregistrée dans le cahier, nouveau champ du schéma) et le mode ; sinon, une légende sur le champ `color` des médias (couleurs nommées par le cahier). Dans les deux cas, les repères suivent (voir « `color` des repères », section 4), et le point de 6 px devient plus visible (bande sur le bord de la tuile ?).
 
 - [ ] **Déplacer un média par glisser-déposer** : le déplacer change sa `date_timeline` (pas d'ordre manuel séparé ; le placement libre relève de la vue Tableau, `tableau_x` / `tableau_y`).
   - Étape 1, souris : seuil de quelques pixels pour ne pas gêner le clic, copie semi-transparente de la tuile, ligne d'insertion, les voisins s'écartent (animation existante). Lâché entre deux médias : date entre les leurs ; sur le libellé d'un autre jour : même heure, ce jour-là. Défilement automatique de la timeline près des bords. Enregistrement optimiste, annulé avec notification en cas d'échec (comme la taille).

@@ -36,7 +36,7 @@
             <RouterLink
               v-for="option in view_options"
               :key="option.key"
-              :to="{ query: option.query }"
+              :to="{ query: { ...query_without_view, ...option.query } }"
               replace
               class="button m_cahier--view"
               :class="{ 'is--active': view === option.key }"
@@ -65,6 +65,38 @@
             </RouterLink>
           </nav>
         </Teleport>
+        <!-- the filter (FilterPanel.vue): once one is chosen, how many
+        medias it shows, and a cross to show them all again -->
+        <div v-if="cahier?.$files" class="m_cahier--filter">
+          <button
+            ref="filterButton"
+            type="button"
+            class="m_cahier--filterButton"
+            :class="{ 'is--active': is_filtered }"
+            :aria-expanded="show_filters"
+            @click="show_filters = !show_filters"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <line x1="3" y1="5.5" x2="17" y2="5.5" />
+              <line x1="5.5" y1="10" x2="14.5" y2="10" />
+              <line x1="8" y1="14.5" x2="12" y2="14.5" />
+            </svg>
+            <template v-if="is_filtered">
+              {{ $t("filters_shown", { n: shown_count, total: total_count }) }}
+            </template>
+            <template v-else>{{ $t("filter") }}</template>
+          </button>
+          <button
+            v-if="is_filtered"
+            type="button"
+            class="m_cahier--filterClear"
+            :aria-label="$t('filters_clear')"
+            :title="$t('filters_clear')"
+            @click="setFilter(null)"
+          >
+            ✕
+          </button>
+        </div>
         <!-- the medias dotted as not seen yet: each click goes to the one
         added earliest, now seen, and the count goes down -->
         <button
@@ -128,6 +160,16 @@
     </header>
 
     <div class="m_cahier--content">
+      <FilterPanel
+        v-if="show_filters && cahier?.$files"
+        ref="filterPanel"
+        class="m_cahier--filters"
+        :medias="cahier.$files"
+        :filter="filter"
+        @update="setFilter"
+        @close="closeFilters(true)"
+      />
+
       <!-- private, and not (or not this account) among its contributors:
       logging in reopens it, the media in the URL with it -->
       <div v-if="is_refused" class="m_cahier--message">
@@ -150,7 +192,7 @@
       <MediaTimeline
         v-else-if="view === 'timeline'"
         :path_to_folder="path_to_folder"
-        :files="cahier.$files"
+        :files="visible_files"
         :start="cahier.start"
         :end="cahier.end"
         :scroll_to="scroll_to"
@@ -160,7 +202,7 @@
       />
       <MediaGrid
         v-else
-        :files="cahier.$files"
+        :files="visible_files"
         :scroll_to="scroll_to"
         :flash="scroll_flash"
         @open="openMedia"
@@ -179,9 +221,9 @@
       :media="open_media_meta"
       :can_edit="can_contribute"
       :has_prev="open_media_index > 0"
-      :has_next="open_media_index < sorted_medias.length - 1"
+      :has_next="open_media_index < nav_medias.length - 1"
       :position="open_media_index + 1"
-      :total="sorted_medias.length"
+      :total="nav_medias.length"
       :all_keywords="all_keywords"
       @close="closeMedia"
       @replaced="navigateTo($event)"
@@ -235,6 +277,14 @@ import FeedbackButtons from "@/components/FeedbackButtons.vue";
 import MediaGrid from "@/components/MediaGrid.vue";
 import MediaTimeline from "@/components/MediaTimeline.vue";
 import UploadFilesModal from "@/components/UploadFilesModal.vue";
+import FilterPanel from "@/components/FilterPanel.vue";
+import {
+  filterFromQuery,
+  filterMedias,
+  isFilterActive,
+  isMarker,
+  queryWithFilter,
+} from "@/filters";
 
 export default {
   emits: ["feedback", "login"],
@@ -243,6 +293,7 @@ export default {
     CahierSettingsModal,
     LiveStatus,
     FeedbackButtons,
+    FilterPanel,
     MediaGrid,
     // loaded on demand, with its Markdown libraries (marked, DOMPurify),
     // when a media is first opened
@@ -282,6 +333,7 @@ export default {
       is_narrow: NARROW.matches,
       is_menu_open: false,
       show_settings: false,
+      show_filters: false,
     };
   },
   computed: {
@@ -304,21 +356,52 @@ export default {
     cahier() {
       return this.getFolder(this.path_to_folder);
     },
-    // in timeline order, for the window's ← and →
+    // in timeline order: every media, to find the one in the URL
     sorted_medias() {
       return sortByDate(this.cahier?.$files || []);
+    },
+    // the filter, from the URL (filters.js)
+    filter() {
+      return filterFromQuery(this.$route.query);
+    },
+    is_filtered() {
+      return isFilterActive(this.filter);
+    },
+    // what the timeline and the grid show
+    visible_files() {
+      return filterMedias(this.cahier?.$files || [], this.filter);
+    },
+    total_count() {
+      return (this.cahier?.$files || []).filter((m) => !isMarker(m)).length;
+    },
+    shown_count() {
+      return this.visible_files.filter((m) => !isMarker(m)).length;
+    },
+    // the window's ← and → go through what is shown; a media opened from a
+    // link but filtered out, through every media
+    nav_medias() {
+      const visible = sortByDate(this.visible_files);
+      return visible.some((m) => m.$path === this.open_media)
+        ? visible
+        : this.sorted_medias;
+    },
+    // for the view's links: the filter kept
+    query_without_view() {
+      const rest = { ...this.$route.query };
+      delete rest.vue;
+      return rest;
     },
     // the media whose window is open, from the URL
     open_media() {
       return this.media ? `${this.path_to_folder}/${this.media}.meta.txt` : "";
     },
     open_media_index() {
-      return this.sorted_medias.findIndex((m) => m.$path === this.open_media);
+      return this.nav_medias.findIndex((m) => m.$path === this.open_media);
     },
     // undefined until the media shows up, or once it
     // is removed: the window closes
     open_media_meta() {
-      return this.sorted_medias[this.open_media_index];
+      return this.nav_medias[this.open_media_index];
     },
     // in the URL, but not in the cahier once loaded: removed, or mistyped
     missing_media() {
@@ -329,7 +412,7 @@ export default {
     // dotted as not seen yet, the one added earliest first ($date_created:
     // ISO dates, in UTC, compared as strings)
     unseen_medias() {
-      return (this.cahier?.$files || [])
+      return this.visible_files
         .filter((f) => this.isUnseen(f.$path))
         .sort((a, b) =>
           (a.$date_created || "").localeCompare(b.$date_created || "")
@@ -414,6 +497,20 @@ export default {
         this.notify(this.$t("media_not_found"), { type: "error" });
       this.closeMedia();
     },
+    show_filters(open) {
+      if (open)
+        document.addEventListener(
+          "pointerdown",
+          this.onPointerOutsideFilters,
+          true
+        );
+      else
+        document.removeEventListener(
+          "pointerdown",
+          this.onPointerOutsideFilters,
+          true
+        );
+    },
     is_menu_open(open) {
       if (open)
         document.addEventListener("pointerdown", this.onPointerOutside, true);
@@ -442,6 +539,11 @@ export default {
     this.closeFolder(this.path_to_folder);
     NARROW.removeEventListener("change", this.onNarrowChange);
     document.removeEventListener("pointerdown", this.onPointerOutside, true);
+    document.removeEventListener(
+      "pointerdown",
+      this.onPointerOutsideFilters,
+      true
+    );
   },
   methods: {
     onNarrowChange(event) {
@@ -457,6 +559,27 @@ export default {
       if (!this.is_menu_open) return;
       this.is_menu_open = false;
       if (focus_button) this.$refs.menuButton?.focus();
+    },
+    // in the URL, in place: not a step in the browser's history. null: no
+    // filter
+    setFilter(filter) {
+      const empty = { authors: [], keywords: [], types: [] };
+      this.$router.replace({
+        query: queryWithFilter(this.$route.query, filter || empty),
+      });
+    },
+    // open: a click outside it, or on its button, closes it
+    onPointerOutsideFilters(event) {
+      const panel = this.$refs.filterPanel?.$el;
+      if (panel?.contains(event.target)) return;
+      if (this.$refs.filterButton?.contains(event.target)) return;
+      this.closeFilters();
+    },
+    // Esc or its ✕: back on its button
+    closeFilters(focus_button = false) {
+      if (!this.show_filters) return;
+      this.show_filters = false;
+      if (focus_button) this.$refs.filterButton?.focus();
     },
     // a view, or a button chosen: done with the menu
     onMenuClick(event) {
@@ -504,7 +627,7 @@ export default {
     // ← or →: in place of the open media, not another step. The timeline
     // under the window stays still: scrolled once, on closing
     openSibling(offset) {
-      const media = this.sorted_medias[this.open_media_index + offset];
+      const media = this.nav_medias[this.open_media_index + offset];
       if (!media) return;
       this.has_browsed = true;
       this.navigateTo(media.$path);
@@ -578,8 +701,66 @@ export default {
 }
 
 .m_cahier--content {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
+}
+
+// over the timeline, under the top bar's filter button
+.m_cahier--filters {
+  position: absolute;
+  z-index: 20;
+  top: var(--spacing-small);
+  left: var(--spacing-small);
+}
+
+.m_cahier--filter {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.m_cahier--filterButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--c-gris_fonce);
+  border-radius: 999px;
+  font-size: var(--font-size-small);
+  line-height: 1.4;
+  white-space: nowrap;
+  color: white;
+
+  svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  &:hover,
+  &[aria-expanded="true"] {
+    border-color: var(--c-gris_clair);
+  }
+  // a filter on: hard to miss, medias are hidden
+  &.is--active {
+    border-color: white;
+    background-color: white;
+    color: var(--c-noir);
+  }
+}
+
+.m_cahier--filterClear {
+  padding: 0 0.4rem;
+  font-size: var(--font-size-small);
+  color: var(--c-gris_clair);
+
+  &:hover {
+    color: white;
+  }
 }
 
 .m_cahier--start {
