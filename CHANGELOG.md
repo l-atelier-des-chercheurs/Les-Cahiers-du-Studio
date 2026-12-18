@@ -6,7 +6,7 @@ Ce qui change pour les personnes qui utilisent les Cahiers, de la version la plu
 
 ## À venir
 
-- Import de fichiers : les dates et les légendes choisies sont enregistrées en fermant la fenêtre, avec « Terminer ». La timeline ne bouge plus derrière pendant qu’on les règle, et la date personnalisée se tape sans être interrompue.
+- Import de fichiers : les dates et les légendes choisies sont enregistrées en fermant la fenêtre, avec « Terminer ». La timeline ne bouge plus derrière pendant qu’on les règle, et la date personnalisée se tape sans être interrompue. Elles sont aussi enregistrées quand on quitte l’onglet ou qu’on passe à une autre appli sur téléphone : rien ne se perd si le navigateur ferme la page.
 - Timeline et grille : un bouton « Filtrer » n’affiche que les médias de certains auteurs, avec certains mots-clés, ou de certains types. Chaque choix dit combien de médias il montre. Les repères restent affichés. Le filtre est dans l’adresse de la page : un lien partagé montre la même sélection.
 - Administrateurs de l’instance : un bouton « Comptes » liste tous les comptes, avec une recherche et un tri. Pour chacun : ses médias, sa dernière contribution et ses timelines. On peut lui donner un nouveau mot de passe, le nommer admin de l’instance, le fusionner dans un autre compte (pour un doublon) ou le supprimer.
 - Sécurité : un mot de passe changé par un admin déconnecte maintenant la personne de tous ses appareils. Avant, c’était l’admin qui était déconnecté de ses autres appareils.

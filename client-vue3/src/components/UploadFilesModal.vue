@@ -367,8 +367,10 @@ export default {
     this.abort_controller = new AbortController();
     this.run();
     this.makePreviews();
+    document.addEventListener("visibilitychange", this.onVisibilityChange);
   },
   beforeUnmount() {
+    document.removeEventListener("visibilitychange", this.onVisibilityChange);
     // gone without closing (the cahier left): the changes are saved all
     // the same, by the store, without anyone to say if they fail
     if (!this.is_closed)
@@ -633,6 +635,14 @@ export default {
     onBeforeUnload(event) {
       event.preventDefault();
       event.returnValue = "";
+    },
+
+    // the tab hidden (another app, on a phone): the browser may end it
+    // without warning, nor closing nor unmounting. The changes are saved
+    // now, the fields left as they are
+    onVisibilityChange() {
+      if (document.visibilityState !== "hidden" || this.is_saving) return;
+      for (const item of this.items) this.saveChanges(item).catch(() => {});
     },
 
     async requestClose() {
