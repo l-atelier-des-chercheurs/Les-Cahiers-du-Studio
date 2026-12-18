@@ -6,6 +6,9 @@ Ce qui change pour les personnes qui utilisent les Cahiers, de la version la plu
 
 ## À venir
 
+- Envoi de fichiers sur un réseau faible (la 5G d’un téléphone en résidence) : quand la connexion coupe pendant l’envoi, il reprend de lui-même, jusqu’à 3 fois, après une courte pause. La fenêtre d’import affiche « essai 2/4 ». Si ça échoue encore, le message dit que c’est la connexion et propose de réessayer plus tard, en Wi-Fi.
+- Sites web : un site s’ajoute en 3 secondes environ, le temps d’en faire l’aperçu, au lieu d’une dizaine. Un site qui ne répond pas ne bloque plus l’ajout pendant plusieurs minutes. Les sites en `http://` dont la version `https` est cassée ont maintenant un aperçu. Sans aperçu, la tuile affiche « WWW » au lieu de « TXT ».
+- Timeline : le bouton de lecture d’un son ou d’une vidéo reste cliquable au-dessus des poignées pour redimensionner la tuile.
 - Import de fichiers : les dates et les légendes choisies sont enregistrées en fermant la fenêtre, avec « Terminer ». La timeline ne bouge plus derrière pendant qu’on les règle, et la date personnalisée se tape sans être interrompue. Elles sont aussi enregistrées quand on quitte l’onglet ou qu’on passe à une autre appli sur téléphone : rien ne se perd si le navigateur ferme la page.
 - Timeline et grille : un bouton « Filtrer » n’affiche que les médias de certains auteurs, avec certains mots-clés, ou de certains types. Chaque choix dit combien de médias il montre. Les repères restent affichés. Le filtre est dans l’adresse de la page : un lien partagé montre la même sélection.
 - Administrateurs de l’instance : un bouton « Comptes » liste tous les comptes, avec une recherche et un tri. Pour chacun : ses médias, sa dernière contribution et ses timelines. On peut lui donner un nouveau mot de passe, le nommer admin de l’instance, le fusionner dans un autre compte (pour un doublon) ou le supprimer.

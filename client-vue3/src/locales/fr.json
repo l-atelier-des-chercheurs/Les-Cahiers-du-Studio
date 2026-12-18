@@ -259,6 +259,8 @@
   "upload_pending": "En attente",
   "upload_done": "Importé",
   "upload_failed": "Échec",
+  "upload_attempt": "essai {n}/{total}",
+  "upload_network_error": "La connexion a été perdue pendant l’envoi, même après plusieurs essais. Réessayez, ou plus tard sur une meilleure connexion (Wi-Fi).",
   "retry": "Réessayer",
   "finish": "Terminer",
   "upload_changes_not_saved": "Certaines modifications n’ont pas pu être enregistrées (voir plus haut).",

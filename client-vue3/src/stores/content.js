@@ -216,7 +216,14 @@ export const useContentStore = defineStore("content", {
     removeFolder(path_to_folder) {
       return this._track(api.removeFolder(path_to_folder));
     },
-    uploadFile(path_to_folder, file, additional_meta, onProgress, signal) {
+    uploadFile(
+      path_to_folder,
+      file,
+      additional_meta,
+      onProgress,
+      signal,
+      onRetry
+    ) {
       return this._track(
         api.uploadFile(
           path_to_folder,
@@ -224,7 +231,8 @@ export const useContentStore = defineStore("content", {
           file.name,
           additional_meta,
           onProgress,
-          signal
+          signal,
+          onRetry
         )
       );
     },
@@ -257,7 +265,10 @@ export const useContentStore = defineStore("content", {
     // says so, and asks to keep the tab open
     convertFile(path_to_meta, instructions, onProgress) {
       const notifications = useNotificationsStore();
-      const name = path_to_meta.split("/").pop().replace(/\.meta\.txt$/, "");
+      const name = path_to_meta
+        .split("/")
+        .pop()
+        .replace(/\.meta\.txt$/, "");
       const message = (progress) =>
         i18n.global.t("converting_notice", { name, progress });
       const notification = notifications.notify(message(0), {

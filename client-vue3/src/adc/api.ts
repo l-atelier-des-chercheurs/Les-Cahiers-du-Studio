@@ -176,7 +176,11 @@ export function getFile(path_to_meta: Path) {
 type UploadResult = { meta_filename: string; uploaded_meta: FileMeta };
 
 // adc-core reads one file and one field, whose value is the JSON of the
-// meta to set (fields of the schema's $files, requested_slug…)
+// meta to set (fields of the schema's $files, requested_slug…).
+// With progress or a signal: sent again when the connection drops (a phone's
+// network, a residency's 5G), after a pause, up to RETRY_DELAYS.length times
+// more. Not once the whole file has gone: the server may have it already,
+// and a second one would be a duplicate
 export async function uploadFile(
   path_to_folder: Path,
   file: Blob,
@@ -184,7 +188,9 @@ export async function uploadFile(
   additional_meta: Record<string, unknown> = {},
   onProgress?: (ratio: number) => void,
   // aborting rejects with the code "upload_aborted"
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  // before each new try: 2 for the second one
+  onRetry?: (attempt: number) => void
 ): Promise<UploadResult> {
   const form = new FormData();
   form.append("additional_meta", JSON.stringify(additional_meta));
@@ -193,13 +199,61 @@ export async function uploadFile(
   if (!onProgress && !signal)
     return request("POST", `${path_to_folder}/_upload`, form);
 
-  // fetch can't report upload progress
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await sendUpload(path_to_folder, form, onProgress, signal);
+    } catch (err) {
+      const delay = RETRY_DELAYS[attempt - 1];
+      if (!(err instanceof UploadDropped) || delay === undefined)
+        throw err instanceof UploadDropped ? err.error : err;
+      onProgress?.(0);
+      onRetry?.(attempt + 1);
+      await pause(delay, signal);
+    }
+  }
+}
+
+// the pauses before each new try, in ms
+export const RETRY_DELAYS = [2000, 5000, 15000];
+
+// the connection dropped while the file was going: worth another try
+class UploadDropped extends Error {
+  constructor(public error: ApiError) {
+    super(error.message);
+  }
+}
+
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new ApiError(0, "upload_aborted"));
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        reject(new ApiError(0, "upload_aborted"));
+      },
+      { once: true }
+    );
+  });
+}
+
+// fetch can't report upload progress
+function sendUpload(
+  path_to_folder: Path,
+  form: FormData,
+  onProgress?: (ratio: number) => void,
+  signal?: AbortSignal
+): Promise<UploadResult> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+    // the whole file gone: from then on, the server may have it
+    let body_sent = false;
     xhr.open("POST", `/_api2/${path_to_folder}/_upload`);
     xhr.setRequestHeader("Authorization", authorizationHeader());
     xhr.upload.onprogress = (e) =>
       e.lengthComputable && onProgress?.(e.loaded / e.total);
+    xhr.upload.onload = () => (body_sent = true);
     xhr.onload = () => {
       let data: unknown;
       try {
@@ -210,7 +264,10 @@ export async function uploadFile(
       if (xhr.status >= 200 && xhr.status < 300) resolve(data as UploadResult);
       else reject(toApiError(xhr.status, xhr.statusText, data));
     };
-    xhr.onerror = () => reject(new ApiError(0, "network_error"));
+    xhr.onerror = () => {
+      const error = new ApiError(0, "network_error");
+      reject(body_sent ? error : new UploadDropped(error));
+    };
     xhr.onabort = () => reject(new ApiError(0, "upload_aborted"));
     if (signal?.aborted) return reject(new ApiError(0, "upload_aborted"));
     signal?.addEventListener("abort", () => xhr.abort(), { once: true });

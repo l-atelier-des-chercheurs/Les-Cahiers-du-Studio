@@ -53,6 +53,15 @@
               ·
               <template v-if="item.status === 'sending'">
                 {{ $t("sending") }} {{ Math.round(item.progress * 100) }} %
+                <template v-if="item.attempt > 1">
+                  ·
+                  {{
+                    $t("upload_attempt", {
+                      n: item.attempt,
+                      total: RETRY_DELAYS.length + 1,
+                    })
+                  }}
+                </template>
               </template>
               <template v-else>{{ $t(`upload_${item.status}`) }}</template>
             </div>
@@ -211,7 +220,7 @@
 import { ref } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 import { mapActions, mapState } from "pinia";
-import { thumbURL } from "@/adc/api";
+import { RETRY_DELAYS, thumbURL } from "@/adc/api";
 import { i18n } from "@/i18n";
 import { useContentStore } from "@/stores/content";
 import { useSessionStore } from "@/stores/session";
@@ -281,12 +290,15 @@ export default {
   },
   data() {
     return {
+      RETRY_DELAYS,
       items: this.files.map((file) => ({
         id: next_id++,
         file,
         // pending, sending, done, failed
         status: "pending",
         progress: 0,
+        // the connection lost on the way: the file sent again (api.ts)
+        attempt: 1,
         error: "",
         // what adc-core sends back
         meta: undefined,
@@ -398,6 +410,7 @@ export default {
     async send(item) {
       item.status = "sending";
       item.progress = 0;
+      item.attempt = 1;
       item.error = "";
       try {
         const { uploaded_meta } = await this.uploadFile(
@@ -416,7 +429,8 @@ export default {
             ...(item.caption.trim() && { caption: item.caption.trim() }),
           },
           (ratio) => (item.progress = ratio),
-          this.abort_controller.signal
+          this.abort_controller.signal,
+          (attempt) => (item.attempt = attempt)
         );
         item.meta = uploaded_meta;
         item.progress = 1;
@@ -431,7 +445,11 @@ export default {
         if (err.code === "upload_aborted") return;
         item.status = "failed";
         item.progress = 0;
-        item.error = this.errorMessage(err);
+        // already sent again, without success
+        item.error =
+          err.code === "network_error"
+            ? this.$t("upload_network_error")
+            : this.errorMessage(err);
       }
     },
     showsCaption(item) {
